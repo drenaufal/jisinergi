@@ -1,7 +1,7 @@
 import { and, eq, or } from "drizzle-orm";
 import type { AnyMySqlColumn } from "drizzle-orm/mysql-core";
 import { db } from "@/lib/db";
-import { finActualCosts, finAssets, finExpenses, finMatchFees, finOtherIncome, finRegistrations, finStudentPayments } from "@/lib/db/schema";
+import { finActualCosts, finAssets, finExpenses, finMatchFees, finOtherIncome, finRegistrations, finSavings, finStudentPayments } from "@/lib/db/schema";
 import { mediaUrl } from "@/lib/media";
 import type { CurrentUser } from "@/lib/auth/session";
 import { scopeOf } from "./access";
@@ -39,6 +39,8 @@ export async function canOpenFinanceProof(
       db.select({ id: finExpenses.id }).from(finExpenses).where(and(eq(finExpenses.proofUrl, url), mine(finExpenses.businessUnitId))).limit(1),
       db.select({ id: finActualCosts.id }).from(finActualCosts).where(and(eq(finActualCosts.proofUrl, url), mine(finActualCosts.businessUnitId))).limit(1),
       db.select({ id: finOtherIncome.id }).from(finOtherIncome).where(and(eq(finOtherIncome.proofUrl, url), mine(finOtherIncome.businessUnitId))).limit(1),
+      // Nabung belongs to no unit: its transfer proofs are for the Owner (all units) only
+      scope.allUnits ? db.select({ id: finSavings.id }).from(finSavings).where(eq(finSavings.proofUrl, url)).limit(1) : Promise.resolve([]),
     ]);
     return hits.some((rows) => rows.length > 0);
   } catch {

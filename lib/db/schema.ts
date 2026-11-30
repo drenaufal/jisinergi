@@ -456,6 +456,8 @@ export const finSavings = mysqlTable(
     direction: mysqlEnum("direction", savingDirection).notNull(),
     amount: rupiah("amount").notNull(),
     savedOn: date("saved_on").notNull(),
+    /** Bukti transfer of a "masuk" (optional; a private `document` media URL). */
+    proofUrl: text("proof_url"),
     createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at").default(NOW).notNull(),
   },

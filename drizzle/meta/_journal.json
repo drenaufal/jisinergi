@@ -64,6 +64,13 @@
       "when": 1795260600000,
       "tag": "0008_global_owners",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "5",
+      "when": 1795996800000,
+      "tag": "0009_savings_proof",
+      "breakpoints": true
     }
   ]
 }

@@ -266,7 +266,8 @@ ok(DEMO_EXPENSES.every((e) => e.amount > 0 && /^\d{4}-\d{2}-\d{2}$/.test(e.spent
 
 /* ── Owner: accumulated dividend vs the 3 miliar target ── */
 eq(DIVIDEND_TARGET, 3_000_000_000, "the target is Rp 3.000.000.000 (3 M)");
-eq(ownerDividend({ liga: 1_000_000_000, sekolahBola: 500_000_000, target: DIVIDEND_TARGET }), { liga: 1_000_000_000, sekolahBola: 500_000_000, target: 3_000_000_000, accumulated: 1_500_000_000, progress: 0.5, remaining: 1_500_000_000 }, "OWNER: Liga + Sekolah Bola accumulate toward the target (50%)");
+eq(ownerDividend({ liga: 1_000_000_000, sekolahBola: 500_000_000, target: DIVIDEND_TARGET }), { liga: 1_000_000_000, sekolahBola: 500_000_000, savings: 0, target: 3_000_000_000, accumulated: 1_500_000_000, progress: 0.5, remaining: 1_500_000_000 }, "OWNER: Liga + Sekolah Bola accumulate toward the target (50%)");
+eq(ownerDividend({ liga: 1_000_000_000, sekolahBola: 500_000_000, savings: 300_000_000, target: DIVIDEND_TARGET }).accumulated, 1_800_000_000, "OWNER: the Nabung total also counts toward the accumulation");
 eq(ownerDividend({ liga: 2_500_000_000, sekolahBola: 1_000_000_000, target: DIVIDEND_TARGET }).remaining, 0, "OWNER: nothing remains once the target is passed");
 ok(ownerDividend({ liga: 2_500_000_000, sekolahBola: 1_000_000_000, target: DIVIDEND_TARGET }).progress > 1, "OWNER: progress may exceed 100%");
 eq(ownerDividend({ liga: 100, sekolahBola: -300, target: DIVIDEND_TARGET }).progress, 0, "OWNER: a negative accumulation counts as 0% progress, not negative");
@@ -334,7 +335,8 @@ ok(!newUnit({ code: "OK", name: "Okay", programWeeks: "0" }).success, "unit: pro
 eq(newUnit({ programStartsOn: "2026-10-02" }).data?.programStartsOn, "2026-10-02", "unit: a Liga may name the day week 1 starts");
 eq(newUnit({ programStartsOn: "" }).data?.programStartsOn, null, "unit: a blank start day means “from the first real cost”");
 ok(!newUnit({ programStartsOn: "2026-02-31" }).success, "unit: the start day must be a real date");
-ok(!newUnit({ owners: [] }).success && !newUnit({ owners: undefined }).success, "unit: at least one owner is required");
+ok(newUnit({ owners: undefined }).success, "unit: the Kelola Unit form sends no owners (they are set in the Dividen menu)");
+ok(!newUnit({ owners: [] }).success, "unit: owners, when given, need at least one row");
 ok(makeEditUnitSchema(t).safeParse({ name: "Liga Satu", description: "", programWeeks: "12", programStartsOn: "2026-10-02", active: true }).success, "unit: editing needs neither code, type nor owners");
 ok(!("type" in makeEditUnitSchema(t).shape) && !("owners" in makeEditUnitSchema(t).shape), "unit: the type cannot be changed after creation, owners are edited on the Dividen page");
 ok(!makeNewLoginSchema(t).safeParse({ name: "Unit", email: "nope", password: "12345678" }).success, "login: email must be an email");

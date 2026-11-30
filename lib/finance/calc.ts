@@ -423,7 +423,9 @@ export function studentStatus(payments: readonly PaymentAmounts[], studentId: st
 export type OwnerDividend = {
   liga: number;
   sekolahBola: number;
-  /** liga + sekolahBola. */
+  /** Nabung: total tabungan of everyone (masuk − keluar). */
+  savings: number;
+  /** liga + sekolahBola + savings. */
   accumulated: number;
   target: number;
   /** accumulated ÷ target as a 0–1 fraction (negative accumulated counts as 0; can exceed 1). */
@@ -432,10 +434,14 @@ export type OwnerDividend = {
   remaining: number;
 };
 
-export function ownerDividend(input: { liga: number; sekolahBola: number; target: number }): OwnerDividend {
-  const accumulated = input.liga + input.sekolahBola;
+export function ownerDividend(input: { liga: number; sekolahBola: number; savings?: number; target: number }): OwnerDividend {
+  const savings = input.savings ?? 0;
+  const accumulated = input.liga + input.sekolahBola + savings;
   return {
-    ...input,
+    liga: input.liga,
+    sekolahBola: input.sekolahBola,
+    savings,
+    target: input.target,
     accumulated,
     progress: share(Math.max(0, accumulated), input.target),
     remaining: Math.max(0, input.target - accumulated),

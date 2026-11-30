@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/app/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import { BlockTitle } from "@/components/finance/bits";
+import { BlockTitle, ProofChip } from "@/components/finance/bits";
 import { Kpi } from "@/components/finance/kpi";
 import { getI18n } from "@/lib/i18n/server";
 import { DeleteSavingButton, SavingForm } from "./nabung-form";
@@ -34,7 +34,7 @@ export default async function SavingsPage() {
 
   return (
     <div>
-      <PageHeader title="Nabung" description="Tabungan para pemilik. Jumlah uang setiap orang = total uang masuk − total uang keluar. Angkanya juga tampil di Ringkasan Owner." />
+      <PageHeader title="Nabung" description="Tabungan para pemilik. Jumlah uang setiap orang = total uang masuk − total uang keluar. Totalnya ikut dihitung ke akumulasi dividen di Ringkasan Owner." />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi label="Jumlah uang" value={fmt.rupiahCompact(total)} full={fmt.rupiah(total)} icon={<PiggyBank className="size-4" />} block="red" hint="Semua orang, masuk − keluar" />
@@ -104,6 +104,7 @@ export default async function SavingsPage() {
                   <TH className="text-right">Uang</TH>
                   <TH>Tanggal</TH>
                   <TH>Keterangan</TH>
+                  <TH>Bukti transfer</TH>
                   {canDelete && <TH className="w-12"><span className="sr-only">Aksi</span></TH>}
                 </TR>
               </THead>
@@ -119,6 +120,7 @@ export default async function SavingsPage() {
                     <TD>
                       <Badge tone={r.direction === "in" ? "brand" : "info"}>{r.direction === "in" ? "Masuk" : "Keluar"}</Badge>
                     </TD>
+                    <TD>{r.direction === "in" ? <ProofChip url={r.proofUrl} viewLabel="Lihat bukti" missingLabel="Belum ada bukti" /> : <span className="text-[11px] text-ink-muted">—</span>}</TD>
                     {canDelete && (
                       <TD className="px-2 py-1">
                         <DeleteSavingButton id={r.id} label={`${r.name} · ${r.direction === "in" ? "masuk" : "keluar"} ${fmt.rupiah(r.amount)} · ${fmt.date(r.savedOn)}`} />

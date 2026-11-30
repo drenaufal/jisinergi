@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Kelola Unit Bisnis" };
 export const dynamic = "force-dynamic";
 
 const STEPS = [
-  { n: "1", title: "Buat unit bisnis", text: "Pilih jenis: Liga atau Sekolah Bola, lalu isi pemilik dan persentase dividennya." },
+  { n: "1", title: "Buat unit bisnis", text: "Pilih jenis: Liga atau Sekolah Bola. Pemilik dari Data Owner ikut otomatis; persentase dividennya diatur di menu Dividen unit." },
   { n: "2", title: "Buat akun Admin Unit", text: "Akun ini hanya bisa melihat dan mengisi unitnya sendiri." },
   { n: "3", title: "Isi data lewat menu unit", text: "Liga: menu keuangan dan RAB Actual. Sekolah Bola: Pemasukan, Pengeluaran, Aset, Modal, Dividen." },
 ];

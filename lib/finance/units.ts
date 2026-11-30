@@ -51,19 +51,19 @@ const ownerRows = (
   }));
 
 /**
- * Creates the unit with its owners in one transaction. A Sekolah Bola also records the modal each owner
- * put in (when they entered an amount); a Liga ignores it, its modal is kept in the Modal menu.
+ * Creates the unit in one transaction. Every active Data Owner is added with 0% (the shares are set later in the
+ * Dividen menu). Owners passed in explicitly (scripts/tests) come first; a Sekolah Bola also records their modal.
  */
 export async function createUnit(t: TFunction, input: z.output<ReturnType<typeof makeNewUnitSchema>>, actorId: string | null = null) {
   const taken = await db.select({ id: businessUnits.id }).from(businessUnits).where(eq(businessUnits.code, input.code)).limit(1);
   if (taken.length) throw new UnitRuleError(t("Periksa kembali isian formulir."), { code: t("Kode sudah dipakai unit lain") });
   const id = crypto.randomUUID();
-  const { owners, ...unit } = input;
+  const { owners = [], ...unit } = input;
   const isSchool = unit.type === "sekolah_bola";
   try {
     await db.transaction(async (tx) => {
       await tx.insert(businessUnits).values({ id, ...unit, programStartsOn: isSchool ? null : unit.programStartsOn });
-      await tx.insert(finUnitOwners).values(ownerRows(id, owners));
+      if (owners.length) await tx.insert(finUnitOwners).values(ownerRows(id, owners));
 
       // Also ensure all registered global owners are present in this unit with 0% and in_overview = true
       const globalOwners = await tx.select({ name: finOwners.name }).from(finOwners).where(eq(finOwners.active, true));
@@ -96,7 +96,7 @@ export async function createUnit(t: TFunction, input: z.output<ReturnType<typeof
     if (duplicate(error)) throw new UnitRuleError(t("Periksa kembali isian formulir."), { code: t("Kode sudah dipakai unit lain") });
     throw error;
   }
-  return { id, ...input };
+  return { id, ...input, owners };
 }
 
 /** Replaces a unit's owners and shares (the owner list is small, so it is rewritten as a whole). */
