@@ -167,6 +167,11 @@ input[type="number"]::-webkit-inner-spin-button {
   .hatch {
     background-image: repeating-linear-gradient(45deg, transparent 0 4px, rgba(0, 0, 0, 0.18) 4px 5px);
   }
+  /* Dot grid: a third grey series next to solid black and .hatch (e.g. Nabung in the owner target bar). */
+  .dots {
+    background-image: radial-gradient(rgba(0, 0, 0, 0.45) 1px, transparent 1.4px);
+    background-size: 5px 5px;
+  }
 }
 
 @keyframes toast-in {

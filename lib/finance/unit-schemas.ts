@@ -53,8 +53,11 @@ export const makeNewUnitSchema = (t: TFunction) =>
     logoUrl: logo(t),
     programWeeks: weeks(t),
     programStartsOn: startsOn(t),
-    /** Who owns the unit and each owner's share of its dividend (and, for a Sekolah Bola, the modal they put in). */
-    owners: ownersSchema(t),
+    /**
+     * Who owns the unit and each owner's share of its dividend. The Kelola Unit form no longer asks for it: every
+     * active Data Owner is added at 0% and the shares are set in the Dividen menu. Scripts/tests may still pass it.
+     */
+    owners: ownersSchema(t).optional(),
   });
 
 export const makeEditUnitSchema = (t: TFunction) =>

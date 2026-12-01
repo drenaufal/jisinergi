@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { LogoUpload } from "@/components/app/logo-upload";
-import { OwnersEditor } from "@/components/finance/owners-editor";
 import { UNIT_TYPE_HINT, UNIT_TYPE_LABEL, UNIT_TYPES, type UnitType } from "@/lib/finance/unit-types";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/toaster";
@@ -144,15 +143,6 @@ function UnitCreateForm({ onDone }: { onDone: () => void }) {
             <LogoUpload name="logoUrl" label={t("Logo unit bisnis")} defaultValue={val("logoUrl")} error={fe.logoUrl} />
           </div>
         </Section>
-        <fieldset>
-          <legend className="border-b border-line pb-1 text-[11px] font-semibold uppercase tracking-wider text-ink">{t("Kepemilikan")}</legend>
-          <p className="mb-3 mt-1 text-[11px] text-ink-muted">
-            {type === "sekolah_bola"
-              ? t("Siapa saja pemilik unit ini dan berapa persen dividen masing-masing. Isi juga modal yang disetor. Namanya muncul di menu Dividen.")
-              : t("Siapa saja pemilik unit ini (boleh lebih dari dua) dan berapa persen dividen masing-masing. Namanya muncul di menu Dividen.")}
-          </p>
-          <OwnersEditor withCapital={type === "sekolah_bola"} error={fe.owners} />
-        </fieldset>
         <Section title={t("Akun login pertama")} hint={t("Opsional. Akun ini hanya bisa melihat dan mengisi data unit ini. Login tambahan bisa dibuat nanti.")}>
           <LoginFields fe={fe} val={val} prefix="login" />
         </Section>

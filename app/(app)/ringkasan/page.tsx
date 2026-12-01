@@ -70,6 +70,8 @@ export default async function OwnerOverviewPage({ searchParams }: { searchParams
   const owner = ownerDividend({
     liga: sum(allLiga, (x) => x.payout.overview),
     sekolahBola: sum(allSchool, (x) => x.payout.overview),
+    // Nabung: everyone's total savings (masuk − keluar) counts toward the accumulation too
+    savings: savingsTotal,
     target: DIVIDEND_TARGET,
   });
   // sisa dividen: what nobody has taken yet (a Liga whose event is not finished has none yet)
@@ -138,7 +140,7 @@ export default async function OwnerOverviewPage({ searchParams }: { searchParams
 
   return (
     <div>
-      <PageHeader title="Ringkasan Owner" description="Dividen yang diambil pemilik bertanda dari seluruh unit bisnis, diakumulasikan terhadap target. Liga dan Sekolah Bola dijelaskan terpisah." />
+      <PageHeader title="Ringkasan Owner" description="Dividen yang diambil pemilik bertanda dari seluruh unit bisnis, ditambah total tabungan Nabung, diakumulasikan terhadap target. Liga dan Sekolah Bola dijelaskan terpisah." />
 
       {units.length === 0 ? (
         <EmptyState
@@ -154,7 +156,7 @@ export default async function OwnerOverviewPage({ searchParams }: { searchParams
             <div className="grid gap-px bg-black lg:grid-cols-[1.4fr_1fr]">
               <div className="bg-white p-6">
                 <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-ink-muted">
-                  <Target className="size-3.5" /> Akumulasi dividen yang diambil pemilik bertanda — semua unit
+                  <Target className="size-3.5" /> Akumulasi dividen yang diambil pemilik bertanda + Nabung — semua unit
                 </p>
                 <p className="mt-3 text-[clamp(2rem,4.4vw,3.4rem)] font-semibold leading-none tracking-tight tabular-nums text-ink" title={fmt.rupiah(owner.accumulated)}>
                   {fmt.rupiah(owner.accumulated)}
@@ -174,6 +176,15 @@ export default async function OwnerOverviewPage({ searchParams }: { searchParams
                   <div className="relative h-6 border border-black bg-white">
                     <div className="absolute inset-y-0 left-0 bg-black" style={{ width: `${barShare(owner.liga)}%` }} />
                     <div className="hatch absolute inset-y-0 border-l border-black" style={{ left: `${barShare(owner.liga)}%`, width: `${Math.min(barShare(owner.sekolahBola), 100 - barShare(owner.liga))}%` }} />
+                    {owner.savings > 0 && (
+                      <div
+                        className="dots absolute inset-y-0 border-l border-black"
+                        style={{
+                          left: `${Math.min(100, barShare(owner.liga) + barShare(owner.sekolahBola))}%`,
+                          width: `${Math.max(0, Math.min(barShare(owner.savings), 100 - barShare(owner.liga) - barShare(owner.sekolahBola)))}%`,
+                        }}
+                      />
+                    )}
                   </div>
                   <div className="mt-2 flex justify-between text-[10px] tabular-nums text-ink-muted">
                     <span>Rp 0</span>
@@ -183,6 +194,7 @@ export default async function OwnerOverviewPage({ searchParams }: { searchParams
                   <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-xs">
                     <span className="flex items-center gap-2"><span className="size-3 bg-black" /> Liga {fmt.rupiahCompact(owner.liga)}</span>
                     <span className="flex items-center gap-2"><span className="hatch size-3 border border-black" /> Sekolah Bola {fmt.rupiahCompact(owner.sekolahBola)}</span>
+                    <span className="flex items-center gap-2" title={`Total tabungan Nabung (masuk − keluar): ${fmt.rupiah(owner.savings)}`}><span className="dots size-3 border border-black" /> Nabung {fmt.rupiahCompact(owner.savings)}</span>
                     {/* who the accumulated figure is made of: each flagged owner and the dividend they took (counted to the target) */}
                     {flaggedOwners.length > 0 && (
                       <span className="flex flex-wrap gap-x-4 gap-y-1 border-l border-line pl-4 sm:pl-6">
@@ -226,7 +238,7 @@ export default async function OwnerOverviewPage({ searchParams }: { searchParams
             <Kpi label="Sisa dividen" value={fmt.rupiahCompact(sisaAll)} full={fmt.rupiah(sisaAll)} icon={<Wallet className="size-4" />} block="night" hint="Belum diambil pemilik, tidak dihitung ke target" />
             <Kpi label="Total modal" value={fmt.rupiahCompact(capitalAll)} full={fmt.rupiah(capitalAll)} icon={<Landmark className="size-4" />} block="white" hint={`Liga ${fmt.rupiahCompact(capitalLigaAll)} · Sekolah Bola ${fmt.rupiahCompact(capitalSchoolAll)}`} />
             <Kpi label="Total aset" value={fmt.rupiahCompact(assetsAll)} full={fmt.rupiah(assetsAll)} icon={<Package className="size-4" />} block="yellow" hint={`Liga ${fmt.rupiahCompact(assetsLigaAll)} · Sekolah Bola ${fmt.rupiahCompact(assetsSchoolAll)}`} />
-            <Kpi label="Target" value="Rp 3 M" full={fmt.rupiah(owner.target)} block="white" hint="Diambil pemilik bertanda, Liga + Sekolah Bola" />
+            <Kpi label="Target" value="Rp 3 M" full={fmt.rupiah(owner.target)} block="white" hint="Diambil pemilik bertanda (Liga + Sekolah Bola) + Nabung" />
           </div>
 
           {/* ── Nabung: each person's savings (masuk − keluar), from the Nabung page ───── */}
@@ -264,14 +276,14 @@ export default async function OwnerOverviewPage({ searchParams }: { searchParams
             <GuideCard
               id="owner"
               title="Cara membaca ringkasan Owner"
-              intro="Bagian atas menjumlahkan dividen yang sudah diambil pemilik bertanda “Ringkasan Owner” dari semua unit, lalu membandingkannya dengan target. Di bawahnya, dividen Liga dan dividen Sekolah Bola dijelaskan sendiri-sendiri karena rumusnya berbeda, disusul akumulasi modal dan aset. Filter unit hanya mempengaruhi tabel per unit, bukan angka target maupun total modal dan aset."
+              intro="Bagian atas menjumlahkan dividen yang sudah diambil pemilik bertanda “Ringkasan Owner” dari semua unit, ditambah total tabungan Nabung, lalu membandingkannya dengan target. Di bawahnya, dividen Liga dan dividen Sekolah Bola dijelaskan sendiri-sendiri karena rumusnya berbeda, disusul akumulasi modal dan aset. Filter unit hanya mempengaruhi tabel per unit, bukan angka target maupun total modal dan aset."
               terms={[
                 { term: "Dividen Liga", text: "(Uang modal + uang masuk registrasi + uang masuk match fee) − RAB Actual, dihitung per unit Liga." },
                 { term: "Dividen Sekolah Bola", text: "(Uang modal + pemasukan) − pengeluaran, dihitung per unit Sekolah Bola." },
                 { term: "Pemilik bertanda", text: "Pemilik yang dicentang “Tampilkan di Ringkasan Owner” di menu Dividen unit → Ubah pembagian. Hanya dividen yang diambil pemilik inilah yang dijumlahkan ke akumulasi." },
                 { term: "Sisa dividen", text: "Dividen unit dikurangi yang sudah diambil semua pemilik (diisi di menu Dividen unit). Hanya informasi, tidak dihitung ke target." },
                 { term: "Dividen Liga baru dihitung setelah event selesai", text: "Dividen sebuah unit Liga baru terbentuk, bisa diambil, dan ikut dihitung di sini setelah Owner menandai event liga-nya selesai." },
-                { term: "Akumulasi", text: "Dividen Liga ditambah dividen Sekolah Bola yang sudah diambil pemilik bertanda, dari semua unit." },
+                { term: "Akumulasi", text: "Dividen Liga ditambah dividen Sekolah Bola yang sudah diambil pemilik bertanda, dari semua unit, ditambah total tabungan Nabung (uang masuk − uang keluar semua orang)." },
                 { term: "Total modal", text: "Uang yang disetor pemilik ke semua unit, Liga dan Sekolah Bola, dari menu Modal masing-masing unit. Modal ikut dihitung dalam dividen Liga maupun Sekolah Bola." },
                 { term: "Total aset", text: "Nilai seluruh aset dari semua unit, Liga dan Sekolah Bola. Aset berasal dari menu Aset, baris RAB bertanda Aset, dan pengeluaran Sekolah Bola bertanda Aset." },
               ]}

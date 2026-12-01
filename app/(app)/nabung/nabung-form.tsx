@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
-import { Check, ChevronDown, Loader2, Save, Search, Trash2 } from "lucide-react";
+import { Check, ChevronDown, Loader2, Receipt, Save, Search, Trash2 } from "lucide-react";
+import { DocumentUpload } from "@/components/app/document-upload";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
@@ -270,6 +271,18 @@ export function SavingForm({ names, balances }: { names: string[]; balances: Rec
           <input type="hidden" name="direction" value={direction} />
           {fe.direction && <p className="mt-1 text-[11px] font-semibold text-ink">⚠ {fe.direction}</p>}
         </fieldset>
+        {direction === "in" && (
+          <div className="sm:col-span-2">
+            <DocumentUpload
+              name="proofUrl"
+              label="Bukti transfer"
+              hint="Opsional · foto/scan bukti transfer (JPG, PNG, WEBP, atau PDF)"
+              defaultValue={val("proofUrl")}
+              error={fe.proofUrl}
+              icon={Receipt}
+            />
+          </div>
+        )}
       </div>
 
       {state?.error && (

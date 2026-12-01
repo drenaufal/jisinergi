@@ -3,6 +3,8 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { finOwners, finSavings, savingDirection } from "@/lib/db/schema";
 import { auditText, recordAudit } from "@/lib/audit";
+import { documentUrlField } from "@/lib/media";
+import { releaseMedia } from "@/lib/media-store";
 import type { TFunction } from "@/lib/i18n/translate";
 import { FinanceRuleError, type Actor } from "./records";
 
@@ -13,7 +15,7 @@ import { FinanceRuleError, type Actor } from "./records";
  */
 
 export type SavingDirection = (typeof savingDirection)[number];
-export type SavingRow = { id: string; name: string; direction: SavingDirection; amount: number; savedOn: string };
+export type SavingRow = { id: string; name: string; direction: SavingDirection; amount: number; savedOn: string; proofUrl: string | null };
 export type SavingBalance = { name: string; in: number; out: number; balance: number; count: number };
 
 export const savingKey = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
@@ -42,13 +44,15 @@ export const savingSchema = (t: TFunction) =>
     amount: z.coerce.number(t("Isi nominal")).int(t("Isi nominal")).min(1, t("Nominal harus lebih dari 0")).max(1e13, t("Nominal terlalu besar")),
     savedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, t("Isi tanggal")),
     direction: z.enum(savingDirection, t("Pilih masuk atau keluar")),
+    /** Bukti transfer, only asked for money in (optional). */
+    proofUrl: z.preprocess((v) => (typeof v === "string" && v.trim() ? v.trim() : null), documentUrlField(t).transform((v) => v || null).nullable()),
   });
 export type SavingInput = z.infer<ReturnType<typeof savingSchema>>;
 
 /** Every record, newest first (by date, then by when it was entered). */
 export const listSavings = (): Promise<SavingRow[]> =>
   db
-    .select({ id: finSavings.id, name: finSavings.name, direction: finSavings.direction, amount: finSavings.amount, savedOn: finSavings.savedOn })
+    .select({ id: finSavings.id, name: finSavings.name, direction: finSavings.direction, amount: finSavings.amount, savedOn: finSavings.savedOn, proofUrl: finSavings.proofUrl })
     .from(finSavings)
     .orderBy(desc(finSavings.savedOn), desc(finSavings.createdAt));
 
@@ -82,7 +86,10 @@ export async function addSaving(t: TFunction, actor: Actor, values: SavingInput)
     });
   }
   const id = crypto.randomUUID();
-  await db.insert(finSavings).values({ id, name, direction: values.direction, amount: values.amount, savedOn: values.savedOn, createdBy: actor.id });
+  // the transfer proof belongs to money in; a stray upload on a "keluar" is dropped
+  const proofUrl = values.direction === "in" ? (values.proofUrl ?? null) : null;
+  if (values.direction !== "in") await releaseMedia(values.proofUrl);
+  await db.insert(finSavings).values({ id, name, direction: values.direction, amount: values.amount, savedOn: values.savedOn, proofUrl, createdBy: actor.id });
   await recordAudit({
     actorId: actor.id,
     actorName: actor.name,
@@ -109,6 +116,7 @@ export async function deleteSaving(t: TFunction, actor: Actor, id: string) {
     }
   }
   await db.delete(finSavings).where(eq(finSavings.id, id));
+  await releaseMedia(row.proofUrl);
   await recordAudit({
     actorId: actor.id,
     actorName: actor.name,
