@@ -7,7 +7,7 @@ import { getAllUnitFigures } from "@/lib/finance/queries";
 import { listUnitOwners } from "@/lib/finance/units";
 import { DIVIDEND_TARGET } from "@/lib/finance/config";
 import { ownerPayouts } from "@/lib/finance/ownership";
-import { listSavings, savingsBalances } from "@/lib/finance/savings";
+import { listSavings, savingKey, savingsBalances } from "@/lib/finance/savings";
 import { ligaDividend, ownerDividend, sum } from "@/lib/finance/calc";
 import { UNIT_TYPE_LABEL, menuHref } from "@/lib/finance/unit-types";
 import { PageHeader } from "@/components/app/page-header";
@@ -34,9 +34,10 @@ export default async function OwnerOverviewPage({ searchParams }: { searchParams
   // Nabung: each person's savings (masuk − keluar), shown as they are on the Nabung page
   const savings = savingsBalances(savingRows);
   const savingsTotal = sum(savings, (s) => s.balance);
+  const savingsByOwner = new Map(savings.map((s) => [savingKey(s.name), s.balance]));
   // the owners flagged "Ringkasan Owner": only what they took is counted below. One entry per person (by name), over
-  // every unit they are flagged in: what they took (counted to the target) and their share of the dividends.
-  const flagged = new Map<string, { name: string; taken: number; share: number; units: string[] }>();
+  // every unit they are flagged in: what they took (counted to the target), their share of the dividends, and their Nabung balance.
+  const flagged = new Map<string, { name: string; taken: number; share: number; savings: number; units: string[] }>();
   for (const u of units) {
     const f = figures.get(u.id);
     const unitOwners = allOwners.filter((o) => o.unitId === u.id);
@@ -45,15 +46,15 @@ export default async function OwnerOverviewPage({ searchParams }: { searchParams
     const shares = ownerPayouts(f.payout.generated ? f.dividend : 0, unitOwners);
     unitOwners.forEach((o, i) => {
       if (!o.inOverview) return;
-      const key = o.name.trim().toLowerCase();
-      const entry = flagged.get(key) ?? { name: o.name.trim(), taken: 0, share: 0, units: [] };
+      const key = savingKey(o.name);
+      const entry = flagged.get(key) ?? { name: o.name.trim(), taken: 0, share: 0, savings: savingsByOwner.get(key) ?? 0, units: [] };
       entry.taken += o.takenAmount;
       entry.share += shares[i].share;
       entry.units.push(u.name);
       flagged.set(key, entry);
     });
   }
-  const flaggedOwners = [...flagged.values()].sort((a, b) => b.taken - a.taken || a.name.localeCompare(b.name));
+  const flaggedOwners = [...flagged.values()].sort((a, b) => b.taken + b.savings - (a.taken + a.savings) || a.name.localeCompare(b.name));
 
   const selected = units.find((u) => u.code.toLowerCase() === sp.unit?.toLowerCase()) ?? null;
   const pool = selected ? units.filter((u) => u.id === selected.id) : units;
@@ -195,20 +196,20 @@ export default async function OwnerOverviewPage({ searchParams }: { searchParams
                     <span className="flex items-center gap-2"><span className="size-3 bg-black" /> Liga {fmt.rupiahCompact(owner.liga)}</span>
                     <span className="flex items-center gap-2"><span className="hatch size-3 border border-black" /> Sekolah Bola {fmt.rupiahCompact(owner.sekolahBola)}</span>
                     <span className="flex items-center gap-2" title={`Total tabungan Nabung (masuk − keluar): ${fmt.rupiah(owner.savings)}`}><span className="dots size-3 border border-black" /> Nabung {fmt.rupiahCompact(owner.savings)}</span>
-                    {/* who the accumulated figure is made of: each flagged owner and the dividend they took (counted to the target) */}
+                    {/* who the accumulated figure is made of: each flagged owner and their taken dividend + Nabung balance */}
                     {flaggedOwners.length > 0 && (
                       <span className="flex flex-wrap gap-x-4 gap-y-1 border-l border-line pl-4 sm:pl-6">
                         {flaggedOwners.map((o) => (
                           <span
                             key={o.name}
                             className="flex items-center gap-1.5"
-                            title={`${o.name} · ${o.units.join(", ")} · diambil ${fmt.rupiah(o.taken)} dari bagian dividen ${fmt.rupiah(o.share)}`}
+                            title={`${o.name} · ${o.units.join(", ")} · diambil ${fmt.rupiah(o.taken)} (dari ${fmt.rupiah(o.share)}) + nabung ${fmt.rupiah(o.savings)} = ${fmt.rupiah(o.taken + o.savings)}`}
                           >
                             <span className="font-semibold text-ink">{o.name}</span>
                             <span className="tabular-nums">
                               {/* jumlah yang dimiliki */}
                               {/* {fmt.rupiahCompact(o.share)} */}
-                               <span className="text-ink-muted"> {fmt.rupiahCompact(o.taken)}</span>
+                              <span className="text-ink-muted"> {fmt.rupiahCompact(o.taken + o.savings)}</span>
                             </span>
                           </span>
                         ))}
