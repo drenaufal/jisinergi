@@ -10,6 +10,7 @@ import {
   UnitRuleError,
   createUnit,
   createUnitLogin,
+  deleteUnit,
   makeEditLoginSchema,
   makeEditUnitSchema,
   makeNewLoginSchema,
@@ -164,6 +165,28 @@ export async function updateLoginAction(userId: string, _prev: FormState, formDa
     });
   } catch (error) {
     return toFormState(t, error, formData);
+  }
+  refresh();
+  return undefined;
+}
+
+export async function deleteUnitAction(id: string): Promise<{ error?: string } | undefined> {
+  const t = await getT();
+  const actor = await actionUser("units:manage");
+  try {
+    const deleted = await deleteUnit(t, id);
+    await recordAudit({
+      actorId: actor.id,
+      actorName: actor.name,
+      actorRole: actor.role,
+      action: "finance.unit.delete",
+      entityType: "business_unit",
+      entityId: deleted.id,
+      summary: auditText("Unit bisnis dihapus permanen: {name} ({code})", { name: deleted.name, code: deleted.code }),
+    });
+  } catch (error) {
+    if (error instanceof UnitRuleError) return { error: error.message };
+    throw error;
   }
   refresh();
   return undefined;

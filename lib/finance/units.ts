@@ -1,11 +1,29 @@
 import type { z } from "zod";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { hash } from "bcryptjs";
 import { db } from "@/lib/db";
-import { businessUnitMembers, businessUnits, finCapital, finOwners, finUnitOwners, users } from "@/lib/db/schema";
+import {
+  businessUnitMembers,
+  businessUnits,
+  finActualCosts,
+  finActualItems,
+  finAssets,
+  finBudgetItems,
+  finCapital,
+  finDividends,
+  finExpenses,
+  finMatchFees,
+  finOtherIncome,
+  finOwners,
+  finRegistrations,
+  finStudentPayments,
+  finStudents,
+  finUnitOwners,
+  users,
+} from "@/lib/db/schema";
 import { APP_TIME_ZONE } from "@/lib/i18n/format";
 import type { TFunction } from "@/lib/i18n/translate";
-import { releaseReplaced } from "@/lib/media-store";
+import { releaseMedia, releaseReplaced } from "@/lib/media-store";
 import type { OwnerInput } from "./ownership";
 import { makeEditLoginSchema, makeEditUnitSchema, makeNewLoginSchema, makeNewUnitSchema } from "./unit-schemas";
 
@@ -203,4 +221,69 @@ export async function listUnitLogins() {
     .from(businessUnitMembers)
     .innerJoin(users, eq(users.id, businessUnitMembers.userId))
     .orderBy(asc(users.name));
+}
+
+/**
+ * Permanently deletes a business unit and all data belonging to it (financial records, owners, unit admin logins,
+ * and uploaded media). Deletes child tables in foreign-key order to satisfy `ON DELETE RESTRICT`.
+ */
+export async function deleteUnit(t: TFunction, unitId: string) {
+  const unit = await db.query.businessUnits.findFirst({
+    where: eq(businessUnits.id, unitId),
+    columns: { id: true, name: true, code: true, logoUrl: true },
+  });
+  if (!unit) throw new UnitRuleError(t("Unit tidak ditemukan."));
+
+  const [assetProofs, actualProofs, otherProofs, paymentProofs, expenseProofs, unitMembers] = await Promise.all([
+    db.select({ proofUrl: finAssets.proofUrl }).from(finAssets).where(eq(finAssets.businessUnitId, unitId)),
+    db.select({ proofUrl: finActualCosts.proofUrl }).from(finActualCosts).where(eq(finActualCosts.businessUnitId, unitId)),
+    db.select({ proofUrl: finOtherIncome.proofUrl }).from(finOtherIncome).where(eq(finOtherIncome.businessUnitId, unitId)),
+    db.select({ proofUrl: finStudentPayments.proofUrl }).from(finStudentPayments).where(eq(finStudentPayments.businessUnitId, unitId)),
+    db.select({ proofUrl: finExpenses.proofUrl }).from(finExpenses).where(eq(finExpenses.businessUnitId, unitId)),
+    db.select({ userId: businessUnitMembers.userId }).from(businessUnitMembers).where(eq(businessUnitMembers.businessUnitId, unitId)),
+  ]);
+
+  const memberUserIds = unitMembers.map((m) => m.userId);
+  let exclusiveAdminIds: string[] = [];
+  if (memberUserIds.length > 0) {
+    const allMemberships = await db
+      .select({ userId: businessUnitMembers.userId, businessUnitId: businessUnitMembers.businessUnitId })
+      .from(businessUnitMembers)
+      .where(inArray(businessUnitMembers.userId, memberUserIds));
+    const hasOtherUnit = new Set(allMemberships.filter((m) => m.businessUnitId !== unitId).map((m) => m.userId));
+    exclusiveAdminIds = memberUserIds.filter((uid) => !hasOtherUnit.has(uid));
+  }
+
+  await db.transaction(async (tx) => {
+    await tx.delete(finAssets).where(eq(finAssets.businessUnitId, unitId));
+    await tx.delete(finActualCosts).where(eq(finActualCosts.businessUnitId, unitId));
+    await tx.delete(finBudgetItems).where(eq(finBudgetItems.businessUnitId, unitId));
+    await tx.delete(finActualItems).where(eq(finActualItems.businessUnitId, unitId));
+    await tx.delete(finStudentPayments).where(eq(finStudentPayments.businessUnitId, unitId));
+    await tx.delete(finStudents).where(eq(finStudents.businessUnitId, unitId));
+    await tx.delete(finExpenses).where(eq(finExpenses.businessUnitId, unitId));
+    await tx.delete(finCapital).where(eq(finCapital.businessUnitId, unitId));
+    await tx.delete(finDividends).where(eq(finDividends.businessUnitId, unitId));
+    await tx.delete(finRegistrations).where(eq(finRegistrations.businessUnitId, unitId));
+    await tx.delete(finMatchFees).where(eq(finMatchFees.businessUnitId, unitId));
+    await tx.delete(finOtherIncome).where(eq(finOtherIncome.businessUnitId, unitId));
+    await tx.delete(finUnitOwners).where(eq(finUnitOwners.businessUnitId, unitId));
+    await tx.delete(businessUnitMembers).where(eq(businessUnitMembers.businessUnitId, unitId));
+    if (exclusiveAdminIds.length > 0) {
+      await tx.delete(users).where(and(inArray(users.id, exclusiveAdminIds), eq(users.role, "unit_admin")));
+    }
+    await tx.delete(businessUnits).where(eq(businessUnits.id, unitId));
+  });
+
+  const mediaUrls = [
+    unit.logoUrl,
+    ...assetProofs.map((r) => r.proofUrl),
+    ...actualProofs.map((r) => r.proofUrl),
+    ...otherProofs.map((r) => r.proofUrl),
+    ...paymentProofs.map((r) => r.proofUrl),
+    ...expenseProofs.map((r) => r.proofUrl),
+  ];
+  await releaseMedia(...mediaUrls);
+
+  return { id: unit.id, name: unit.name, code: unit.code };
 }

@@ -1,9 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { useActionState, useEffect, useRef, useState } from "react";
-import { KeyRound, Loader2, Pencil, Plus, Save, UserPlus } from "lucide-react";
-import { createLoginAction, createUnitAction, updateLoginAction, updateUnitAction } from "./actions";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { KeyRound, Loader2, Pencil, Plus, Save, Trash2, UserPlus } from "lucide-react";
+import { createLoginAction, createUnitAction, deleteUnitAction, updateLoginAction, updateUnitAction } from "./actions";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Field, Input, Textarea } from "@/components/ui/input";
@@ -292,6 +292,74 @@ export function LoginEdit({ login }: { login: LoginData }) {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-xl" title={t("Ubah akun login")} description={login.email}>
           <LoginEditForm login={login} onDone={() => setOpen(false)} />
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+/**
+ * Hard-delete button shown exclusively on `/unit`. Requires typing the exact unit code
+ * before the permanent delete button becomes enabled.
+ */
+export function UnitDelete({ unit }: { unit: { id: string; name: string; code: string } }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [pending, start] = useTransition();
+  const matched = typed.trim() === unit.code;
+
+  const handleOpenChange = (next: boolean) => {
+    setOpen(next);
+    if (!next) setTyped("");
+  };
+
+  return (
+    <>
+      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+        <Trash2 className="size-3.5" /> {t("Hapus unit")}
+      </Button>
+      <Dialog open={open} onOpenChange={handleOpenChange}>
+        <DialogContent
+          className="max-w-md"
+          title={t("Hapus unit bisnis?")}
+          description={t("Semua data keuangan (aset, modal, pemasukan, pengeluaran, siswa, RAB, kepemilikan) dan akun Admin Unit milik {name} akan dihapus permanen. Tindakan ini tidak dapat dibatalkan.", { name: unit.name })}
+        >
+          <div className="space-y-4">
+            <Field label={t("Ketik kode unit ({code}) untuk konfirmasi", { code: unit.code })}>
+              <Input
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+                placeholder={unit.code}
+                autoComplete="off"
+                disabled={pending}
+              />
+            </Field>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" disabled={pending} onClick={() => handleOpenChange(false)}>
+                {t("Batal")}
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                disabled={!matched || pending}
+                onClick={() =>
+                  start(async () => {
+                    const result = await deleteUnitAction(unit.id);
+                    if (result?.error) {
+                      toast(result.error, { tone: "error" });
+                    } else {
+                      toast.success(t("Unit bisnis dihapus permanen"));
+                      handleOpenChange(false);
+                    }
+                  })
+                }
+              >
+                {pending ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
+                {pending ? t("Menghapus…") : t("Hapus permanen")}
+              </Button>
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
     </>
