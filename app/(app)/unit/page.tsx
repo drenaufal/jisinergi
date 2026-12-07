@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/misc";
 import { getI18n } from "@/lib/i18n/server";
-import { LoginCreate, LoginEdit, UnitCreate, UnitEdit } from "./unit-manage";
+import { LoginCreate, LoginEdit, UnitCreate, UnitDelete, UnitEdit } from "./unit-manage";
 
 export const metadata: Metadata = { title: "Kelola Unit Bisnis" };
 export const dynamic = "force-dynamic";
@@ -62,8 +62,8 @@ export default async function BusinessUnitsPage() {
             return (
               <Card key={unit.id}>
                 <CardContent className="space-y-4">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="flex min-w-0 gap-3">
+                  <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+                    <div className="flex min-w-0 flex-1 gap-3">
                       <span className="grid size-12 shrink-0 place-items-center overflow-hidden border border-line bg-surface-2 text-base font-bold text-ink-muted">
                         {unit.logoUrl ? (
                           // eslint-disable-next-line @next/next/no-img-element
@@ -90,12 +90,13 @@ export default async function BusinessUnitsPage() {
                       </p>
                       </div>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
                       <Link href={menuHref(unit.code)} className="flex items-center gap-1 text-xs font-semibold text-ink underline underline-offset-2">
                         Buka unit <ArrowUpRight className="size-3" />
                       </Link>
                       <UnitEdit unit={unit} />
                       <LoginCreate unitId={unit.id} unitName={unit.name} />
+                      <UnitDelete unit={unit} />
                     </div>
                   </div>
 
