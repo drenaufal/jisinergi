@@ -114,12 +114,19 @@ export default async function MatchFeePage({ params }: { params: Promise<{ code:
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <Kpi label={t("Total match fee")} value={fmt.rupiahCompact(total)} full={fmt.rupiah(total)} icon={<Ticket className="size-4" />} block="red" hint={t("{n} klub membayar", { n: fmt.number(teams.length) })} />
+        <Kpi
+          label={t("Total match fee")}
+          value={fmt.rupiah(total)}
+          valueClassName="text-[18px] sm:text-[20px] leading-tight break-words"
+          icon={<Ticket className="size-4" />}
+          block="red"
+          hint={t("{n} klub membayar", { n: fmt.number(teams.length) })}
+        />
         <Kpi label={t("Total laga")} value={fmt.number(matches)} icon={<Trophy className="size-4" />} block="blue" hint={t("Laga yang dikenai match fee")} />
         <Kpi
           label={t("Rata-rata per laga")}
-          value={matches ? fmt.rupiahCompact(avgRate) : "—"}
-          full={matches ? fmt.rupiah(avgRate) : undefined}
+          value={matches ? fmt.rupiah(avgRate) : "—"}
+          valueClassName="text-[18px] sm:text-[20px] leading-tight break-words"
           icon={<Receipt className="size-4" />}
           block="yellow"
           hint={t("Total dibagi total laga")}
@@ -131,7 +138,14 @@ export default async function MatchFeePage({ params }: { params: Promise<{ code:
           block="night"
           hint={t("Minggu yang sudah ada match fee-nya")}
         />
-        <Kpi label={t("Pemasukan lain")} value={fmt.rupiahCompact(otherTotal)} full={fmt.rupiah(otherTotal)} icon={<Coins className="size-4" />} block="white" hint={t("{n} catatan, di luar rumus dividen", { n: fmt.number(otherRows.length) })} />
+        <Kpi
+          label={t("Pemasukan lain")}
+          value={fmt.rupiah(otherTotal)}
+          valueClassName="text-[18px] sm:text-[20px] leading-tight break-words"
+          icon={<Coins className="size-4" />}
+          block="white"
+          hint={t("{n} catatan, di luar rumus dividen", { n: fmt.number(otherRows.length) })}
+        />
       </div>
 
       {rows.length > 0 && (

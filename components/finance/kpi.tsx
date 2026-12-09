@@ -1,5 +1,6 @@
 import * as React from "react";
 import { StatCard, type StatBlock } from "@/components/app/page-header";
+import { cn } from "@/lib/utils";
 
 /**
  * A StatCard sized for Rupiah. The headline is the compact figure ("Rp 265,2 jt") so it fits any tile;
@@ -13,6 +14,7 @@ export function Kpi({
   icon,
   block = "white",
   tone,
+  valueClassName,
 }: {
   label: string;
   value: string;
@@ -22,6 +24,7 @@ export function Kpi({
   icon?: React.ReactNode;
   block?: StatBlock;
   tone?: "default" | "brand" | "warn" | "danger";
+  valueClassName?: string;
 }) {
   return (
     <StatCard
@@ -31,7 +34,7 @@ export function Kpi({
       tone={tone}
       hint={hint}
       value={
-        <span title={full} className="block truncate text-[22px] sm:text-[26px]">
+        <span title={full} className={cn("block", valueClassName ?? "truncate text-[22px] sm:text-[26px]")}>
           {value}
           {full && <span className="sr-only"> ({full})</span>}
         </span>
