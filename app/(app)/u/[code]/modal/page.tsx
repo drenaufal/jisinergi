@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { CheckCircle2, Clock, Landmark, Users } from "lucide-react";
 import { loadUnitPage } from "@/lib/finance/access";
-import { listCapital } from "@/lib/finance/queries";
-import { capitalSummary } from "@/lib/finance/calc";
+import { listCapital, listMatchFees } from "@/lib/finance/queries";
+import { capitalSummary, matchFeeAmount, sum } from "@/lib/finance/calc";
 import { PageHeader } from "@/components/app/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,8 +25,12 @@ export default async function CapitalPage({ params }: { params: Promise<{ code: 
   const { unit, form, canInput, canDelete } = await loadUnitPage(code);
   const { t, fmt } = await getI18n();
 
-  const rows = await listCapital(unit.id);
-  const sum = capitalSummary(rows);
+  const isLiga = unit.type === "liga";
+  const [rows, matchFees] = await Promise.all([
+    listCapital(unit.id),
+    isLiga ? listMatchFees(unit.id) : undefined,
+  ]);
+  const summary = capitalSummary(rows, matchFees && sum(matchFees, matchFeeAmount));
   const outstandingCount = rows.filter((r) => r.status === "outstanding").length;
 
   const record = (r: (typeof rows)[number]): FinanceRecord => ({
@@ -46,7 +50,7 @@ export default async function CapitalPage({ params }: { params: Promise<{ code: 
       <PageHeader
         eyebrow={unit.name}
         title={t("Modal")}
-        description={t("Uang yang disetor pemodal ke unit bisnis, dan apakah modal itu sudah dikembalikan.")}
+        description={isLiga ? t("Setoran pemodal dan pengembalian modal berdasarkan total Match Fee.") : t("Uang yang disetor pemodal ke unit bisnis, dan apakah modal itu sudah dikembalikan.")}
         actions={canInput && <AddRecordButton kind="capital" ctx={form} />}
       />
 
@@ -57,29 +61,33 @@ export default async function CapitalPage({ params }: { params: Promise<{ code: 
         terms={[
           { term: t("Pemodal"), text: t("Orang atau pihak yang menyetor uang.") },
           { term: t("Modal"), text: t("Jumlah uang yang disetor, dalam Rupiah.") },
-          { term: t("Modal sudah kembali"), text: t("Uangnya sudah dikembalikan kepada pemodal.") },
-          { term: t("Modal belum kembali"), text: t("Uangnya masih dipakai unit dan belum dikembalikan.") },
+          { term: t("Modal sudah kembali"), text: isLiga ? t("Di ringkasan, angka ini diambil dari total Match Fee unit.") : t("Uangnya sudah dikembalikan kepada pemodal.") },
+          { term: t("Modal belum kembali"), text: isLiga ? t("Total setoran dikurangi total Match Fee, dengan nilai minimum Rp 0.") : t("Uangnya masih dipakai unit dan belum dikembalikan.") },
         ]}
-        tip={canInput ? t("Saat modal dikembalikan, klik “Tandai sudah kembali” — status dan tanggal hari ini terisi otomatis.") : undefined}
+        tip={isLiga
+          ? t("Status dan tanggal di daftar modal mencatat pengembalian masing-masing setoran.")
+          : canInput ? t("Saat modal dikembalikan, klik “Tandai sudah kembali” — status dan tanggal hari ini terisi otomatis.") : undefined}
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi label={t("Total modal")} value={fmt.rupiahCompact(sum.total)} full={fmt.rupiah(sum.total)} icon={<Landmark className="size-4" />} block="red" hint={t("{n} setoran", { n: fmt.number(rows.length) })} />
+        <Kpi label={t("Total modal")} value={fmt.rupiahCompact(summary.total)} full={fmt.rupiah(summary.total)} icon={<Landmark className="size-4" />} block="red" hint={t("{n} setoran", { n: fmt.number(rows.length) })} />
         <Kpi
           label={t("Sudah kembali")}
-          value={fmt.rupiahCompact(sum.returned)}
-          full={fmt.rupiah(sum.returned)}
+          value={fmt.rupiahCompact(summary.returned)}
+          full={fmt.rupiah(summary.returned)}
           icon={<CheckCircle2 className="size-4" />}
           block="blue"
-          hint={t("{pct}% dari total modal", { pct: Math.round(sum.returnedShare * 100) })}
+          hint={isLiga ? t("Total Match Fee unit") : t("{pct}% dari total modal", { pct: Math.round(summary.returnedShare * 100) })}
         />
         <Kpi
           label={t("Belum kembali")}
-          value={fmt.rupiahCompact(sum.outstanding)}
-          full={fmt.rupiah(sum.outstanding)}
+          value={fmt.rupiahCompact(summary.outstanding)}
+          full={fmt.rupiah(summary.outstanding)}
           icon={<Clock className="size-4" />}
           block="yellow"
-          hint={outstandingCount ? t("{n} setoran masih berjalan", { n: outstandingCount }) : t("Semua modal sudah kembali")}
+          hint={isLiga
+            ? t("Sisa modal setelah Match Fee")
+            : outstandingCount ? t("{n} setoran masih berjalan", { n: outstandingCount }) : t("Semua modal sudah kembali")}
         />
         <Kpi label={t("Jumlah pemodal")} value={fmt.number(new Set(rows.map((r) => `${r.businessUnitId}:${r.ownerName}`)).size)} icon={<Users className="size-4" />} block="night" hint={t("Orang/pihak yang menyetor")} />
       </div>
@@ -94,8 +102,8 @@ export default async function CapitalPage({ params }: { params: Promise<{ code: 
               <ShareDonut
                 centerLabel={t("Total modal")}
                 slices={[
-                  { label: t("Sudah kembali"), value: sum.returned, color: "var(--color-success)" },
-                  { label: t("Belum kembali"), value: sum.outstanding, color: "var(--color-warn)" },
+                  { label: isLiga ? t("Modal tertutup Match Fee") : t("Sudah kembali"), value: Math.min(summary.total, summary.returned), color: "var(--color-success)" },
+                  { label: t("Belum kembali"), value: summary.outstanding, color: "var(--color-warn)" },
                 ]}
               />
             </CardContent>
@@ -171,9 +179,9 @@ export default async function CapitalPage({ params }: { params: Promise<{ code: 
                   <td colSpan={2} className="px-3 py-3 text-xs font-semibold uppercase tracking-wider text-ink-secondary">
                     {t("Total modal")}
                   </td>
-                  <td className="px-3 py-3 text-right text-sm font-bold tabular-nums text-ink">{fmt.rupiah(sum.total)}</td>
+                  <td className="px-3 py-3 text-right text-sm font-bold tabular-nums text-ink">{fmt.rupiah(summary.total)}</td>
                   <td colSpan={actions ? 4 : 3} className="px-3 py-3 text-xs text-ink-secondary">
-                    {t("{returned} sudah kembali · {outstanding} belum kembali", { returned: fmt.rupiah(sum.returned), outstanding: fmt.rupiah(sum.outstanding) })}
+                    {t("{returned} sudah kembali · {outstanding} belum kembali", { returned: fmt.rupiah(summary.returned), outstanding: fmt.rupiah(summary.outstanding) })}
                   </td>
                 </tr>
               </tfoot>

@@ -168,6 +168,10 @@ const ligaData: UnitDataset = {
 };
 const liga = unitFigures(ligaData);
 eq([liga.capital.total, liga.assets.total, liga.income, liga.budget.total], [60000000, 5300000, 33500000, 265200000], "Liga summary equals the workbook totals");
+eq([liga.capital.returned, liga.capital.outstanding], [26000000, 34000000], "Liga: total match fee determines returned capital");
+eq(unitFigures({ ...ligaData, matchFees: [] }).capital.returned, 0, "Liga: without match fees, manual returns do not count in the summary");
+const aboveCapital = unitFigures({ ...ligaData, matchFees: [{ week: 1, matches: 1, feePerMatch: 75000000 }] }).capital;
+eq([aboveCapital.returned, aboveCapital.outstanding], [75000000, 0], "Liga: returned capital shows all match fees and outstanding capital stays non-negative");
 ok(Math.abs(liga.budgetCoverage - 33500000 / 265200000) < 1e-12, "Liga: income covers 12.6% of the budget");
 eq(unitFigures({ ...ligaData, budget: [] }).budgetCoverage, 0, "no budget → coverage 0, not NaN");
 

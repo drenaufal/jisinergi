@@ -62,7 +62,7 @@ export async function LigaSummary({ unit }: { unit: UnitInfo }) {
         title="Cara membaca ringkasan ini"
         intro="Setiap kotak adalah satu menu unit; klik kotaknya untuk melihat tabel rincinya. Angka besar dipendekkan (1 jt = 1 juta Rupiah) — arahkan kursor ke angka untuk melihat nilai lengkapnya."
         terms={[
-          { term: "Modal masuk", text: "Uang yang disetor pemodal dan berapa persen yang sudah dikembalikan." },
+          { term: "Modal masuk", text: "Uang yang disetor pemodal. Persentase pengembalian dihitung dari total Match Fee dibagi total modal." },
           { term: "Aset dibeli", text: "Peralatan dan sarana pertandingan yang sudah dibeli." },
           { term: "Uang masuk", text: "Uang dari klub: registrasi (DP + pelunasan) ditambah match fee. Pemasukan lain (sewa stand, parkir) disebut terpisah dan tidak ikut rumus dividen." },
           { term: "RAB Budget", text: "Perkiraan seluruh pengeluaran: biaya mingguan seluruh program ditambah biaya bulanan." },
@@ -162,7 +162,7 @@ export async function LigaSummary({ unit }: { unit: UnitInfo }) {
                   size={116}
                   centerLabel="Total modal"
                   slices={[
-                    { label: "Sudah kembali", value: f.capital.returned, color: "var(--color-chart-1)" },
+                    { label: "Sudah Kembali", value: Math.min(f.capital.total, f.capital.returned), color: "var(--color-chart-1)" },
                     { label: "Belum kembali", value: f.capital.outstanding, color: "var(--color-chart-4)" },
                   ]}
                 />

@@ -6,7 +6,7 @@
 export const sum = <T,>(rows: readonly T[], pick: (row: T) => number) =>
   rows.reduce((total, row) => total + pick(row), 0);
 
-/** Share of a whole as a 0–1 fraction (0 when the whole is 0). */
+/** Ratio of a part to the whole (0 when the whole is 0). */
 export const share = (part: number, whole: number) => (whole > 0 ? part / whole : 0);
 
 /* ── Registrasi ─────────────────────────────────────────────────────── */
@@ -138,10 +138,13 @@ export function cumulativeByDate(rows: readonly { purchasedOn: string; amount: n
 
 /* ── Modal & Dividen ────────────────────────────────────────────────── */
 
-export function capitalSummary(rows: readonly { amount: number; status: "outstanding" | "returned" }[]) {
+export function capitalSummary(
+  rows: readonly { amount: number; status: "outstanding" | "returned" }[],
+  matchFeeTotal?: number,
+) {
   const total = sum(rows, (r) => r.amount);
-  const returned = sum(rows.filter((r) => r.status === "returned"), (r) => r.amount);
-  return { total, returned, outstanding: total - returned, returnedShare: share(returned, total) };
+  const returned = matchFeeTotal ?? sum(rows.filter((r) => r.status === "returned"), (r) => r.amount);
+  return { total, returned, outstanding: Math.max(0, total - returned), returnedShare: share(returned, total) };
 }
 
 /* ── Ringkasan ──────────────────────────────────────────────────────── */
@@ -200,10 +203,10 @@ export function ligaDividend(input: { capital: number; registration: number; mat
 }
 
 export function unitFigures(data: UnitDataset): UnitFigures {
-  const capital = capitalSummary(data.capital);
+  const matchFeeTotal = sum(data.matchFees, matchFeeAmount);
+  const capital = capitalSummary(data.capital, matchFeeTotal);
   const received = sum(data.registrations, registrationPaid);
   const billed = sum(data.registrations, (r) => r.fee);
-  const matchFeeTotal = sum(data.matchFees, matchFeeAmount);
   const budget = budgetTotals(data.budget, data.programWeeks);
   const income = received + matchFeeTotal;
   const actualCosts = data.actualCosts ?? [];
