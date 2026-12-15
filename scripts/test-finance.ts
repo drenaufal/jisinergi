@@ -32,6 +32,7 @@ import {
   schoolFigures,
   schoolMonthly,
   studentStatus,
+  studentMonthlyBill,
   programStart,
   weekNumber,
   weekStartDate,
@@ -249,6 +250,15 @@ eq(["Gaji Fikri", "Sewa Lapangan", "Pembelian Bola size 4", "Gawang Kecil & Cone
 eq(incomeMonthsByKind(payments).map((m) => [m.month, m.registration, m.monthly]), [["2026-08", 400000, 0], ["2026-09", 500000, 150000], ["2026-10", 0, 200000]], "income per month split by kind");
 eq(expenseByCategory(expenses), [{ category: "Sewa lapangan", amount: 1800000 }, { category: "Perlengkapan", amount: 100000 }], "expenses grouped by category, biggest first");
 const st = studentStatus(payments, "a", "2026-09");
+const bill = (mine: PaymentAmounts[], fee: number | null, joined = "2026-08-01") =>
+  studentMonthlyBill(mine, joined, "2026-09", fee);
+eq(bill([], null), { status: "unpaid", due: null }, "billing: no default fee");
+eq(bill([payments[0]], 250000), { status: "unpaid", due: 250000 }, "billing: previous registration does not cover September");
+eq(bill([payments[1]], 250000), { status: "monthly", due: 0 }, "billing: discounted payment settles September");
+eq(bill([payments[2]], null), { status: "registration", due: 0 }, "billing: registration covers September even without a fee");
+eq(bill([payments[3]], 200000), { status: "unpaid", due: 200000 }, "billing: future payment does not cover September");
+eq(bill([], 200000, "2026-10-01"), { status: "future", due: null }, "billing: no dues before joining");
+eq(bill([], 200000, "2026-09-30"), { status: "unpaid", due: 200000 }, "billing: dues resume after payment removal");
 eq([st.registered, st.paidThisMonth, st.lastMonthly, st.totalPaid, st.totalDiscount], [true, true, "2026-09", 550000, 150000], "student status: registered, this month paid, totals");
 eq(studentStatus(payments, "b", "2026-09").paidThisMonth, true, "student status: the registration covers the month it was paid in (no separate monthly fee)");
 eq(studentStatus(payments, "a", "2026-08").paidThisMonth, true, "student status: August is paid through the registration");

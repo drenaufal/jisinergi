@@ -71,6 +71,13 @@
       "when": 1795996800000,
       "tag": "0009_savings_proof",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "5",
+      "when": 1797292800000,
+      "tag": "0010_school_monthly_fee",
+      "breakpoints": true
     }
   ]
 }

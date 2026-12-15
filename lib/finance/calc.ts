@@ -259,6 +259,14 @@ export const monthOf = (isoDate: string) => isoDate.slice(0, 7);
  */
 export const coveredMonth = (p: Pick<PaymentAmounts, "kind" | "paidOn" | "period">) => p.period ?? (p.kind === "registration" ? monthOf(p.paidOn) : null);
 
+/** A recorded payment covers the whole month, including any discount. */
+export function studentMonthlyBill(payments: readonly PaymentAmounts[], joinedOn: string, month: string, fee: number | null) {
+  if (monthOf(joinedOn) > month) return { status: "future", due: null } as const;
+  const payment = payments.find((p) => coveredMonth(p) === month);
+  if (payment) return { status: payment.kind, due: 0 } as const;
+  return { status: "unpaid", due: fee } as const;
+}
+
 export function incomeByKind(payments: readonly PaymentAmounts[]) {
   const of = (kind: PaymentKind) => payments.filter((p) => p.kind === kind);
   const registration = sum(of("registration"), (p) => p.amount);

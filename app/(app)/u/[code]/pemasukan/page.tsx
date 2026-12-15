@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ArrowDownToLine, CalendarCheck, Percent, Scale, UserPlus, Users, Wallet } from "lucide-react";
 import { loadUnitPage } from "@/lib/finance/access";
 import { listCapital, listExpenses, listStudentPayments, listStudents } from "@/lib/finance/queries";
-import { capitalSummary, coveredMonth, incomeByKind, incomeMonthsByKind, schoolMonthly, studentStatus, sum, type PaymentKind } from "@/lib/finance/calc";
+import { capitalSummary, coveredMonth, incomeByKind, incomeMonthsByKind, schoolMonthly, studentMonthlyBill, sum, type PaymentKind } from "@/lib/finance/calc";
 import { PAYMENT_KIND_LABEL } from "@/lib/finance/entities";
 import { currentMonth } from "@/lib/finance/period";
 import { menuHref } from "@/lib/finance/unit-types";
@@ -20,6 +20,7 @@ import { getI18n } from "@/lib/i18n/server";
 import { cn } from "@/lib/utils";
 import { AddRecordButton, DeleteRecordButton, EditRecordButton, type FinanceRecord } from "../forms";
 import { StudentDetail } from "./student-detail";
+import { MonthlyFeeForm } from "./monthly-fee";
 
 export const metadata: Metadata = { title: "Pemasukan" };
 export const dynamic = "force-dynamic";
@@ -46,8 +47,6 @@ export default async function IncomePage({
   const monthLabel = (m: string) => fmt.date(`${m}-01`, { month: "short", year: "2-digit" });
 
   const income = incomeByKind(payments);
-  // a registration already includes the fee of the month it was paid in, so it counts as "this month paid" too
-  const paidThisMonth = students.filter((s) => studentStatus(payments, s.id, month).paidThisMonth).length;
   // Rumus awal (hanya pemasukan - pengeluaran tanpa modal):
   // const monthRows = schoolMonthly(payments, expenses);
   // const balanceNow = monthRows.find((m) => m.month === month)?.dividend ?? 0;
@@ -64,6 +63,12 @@ export default async function IncomePage({
 
   const byStudent = new Map<string, typeof payments>();
   for (const p of payments) byStudent.set(p.studentId, [...(byStudent.get(p.studentId) ?? []), p]);
+  const rows = students.map((student) => {
+    const mine = byStudent.get(student.id) ?? [];
+    return { student, mine, bill: studentMonthlyBill(mine, student.joinedOn, month, unit.monthlyFee) };
+  });
+  const eligible = rows.filter(({ bill }) => bill.status !== "future");
+  const paidThisMonth = eligible.filter(({ bill }) => bill.status !== "unpaid").length;
 
   const studentRecord = (s: (typeof students)[number]): FinanceRecord => ({
     id: s.id,
@@ -129,7 +134,7 @@ export default async function IncomePage({
         intro="Satu baris di tab Siswa adalah satu anak — sama seperti satu baris pada formulir Excel “Sekolah Bola”. Setiap pembayaran dicatat di tab Pembayaran dan otomatis muncul pada baris anak yang bersangkutan."
         terms={[
           { term: "Registrasi", text: "Uang pendaftaran, dibayar sekali per siswa, dengan diskon jika ada. Sudah termasuk iuran bulan saat registrasi dibayar." },
-          { term: "Iuran bulanan", text: "Satu pembayaran untuk setiap bulan; kolom “Bulan ini” menunjukkan siapa yang belum membayar." },
+          { term: "Tagihan bulan ini", text: "Sisa iuran bulan berjalan mengikuti tarif unit, tanpa tunggakan sebelumnya. Pembayaran iuran atau registrasi yang mencakup bulan ini membuat tagihan menjadi Rp0." },
           { term: "Sisa saldo", text: "(Uang modal + semua pemasukan) − semua pengeluaran (sama dengan dividen di menu Dividen). Uang jersey tidak dicatat sebagai pemasukan." },
           { term: "Diskon", text: "Potongan yang diberikan. Hanya informasi, bukan bagian dari uang yang diterima." },
           { term: "Bukti", text: "Foto atau scan bukti pembayaran. Klik “Lihat bukti” untuk membukanya." },
@@ -141,7 +146,7 @@ export default async function IncomePage({
         <Kpi label="Total pemasukan" value={fmt.rupiahCompact(income.total)} full={fmt.rupiah(income.total)} icon={<ArrowDownToLine className="size-4" />} block="red" hint={`${fmt.number(payments.length)} pembayaran`} />
         <Kpi label="Siswa" value={fmt.number(students.length)} icon={<Users className="size-4" />} block="blue" hint="Terdaftar di unit ini" />
         <Kpi label="Registrasi" value={fmt.rupiahCompact(income.registration)} full={fmt.rupiah(income.registration)} icon={<Wallet className="size-4" />} block="white" hint={`${fmt.number(new Set(payments.filter((p) => p.kind === "registration").map((p) => p.studentId)).size)} siswa`} />
-        <Kpi label="Iuran bulanan" value={fmt.rupiahCompact(income.monthly)} full={fmt.rupiah(income.monthly)} icon={<CalendarCheck className="size-4" />} block="white" hint={`${fmt.number(paidThisMonth)}/${fmt.number(students.length)} siswa bayar ${monthLabel(month)}`} />
+        <Kpi label="Iuran bulanan" value={fmt.rupiahCompact(income.monthly)} full={fmt.rupiah(income.monthly)} icon={<CalendarCheck className="size-4" />} block="white" hint={`${fmt.number(paidThisMonth)}/${fmt.number(eligible.length)} siswa bayar ${monthLabel(month)}`} />
         <Kpi label="Diskon diberikan" value={fmt.rupiahCompact(income.discounts)} full={fmt.rupiah(income.discounts)} icon={<Percent className="size-4" />} block="yellow" hint="Registrasi + bulanan" />
         {/* <Kpi label="Sisa saldo" value={fmt.rupiahCompact(balanceNow)} full={fmt.rupiah(balanceNow)} icon={<Scale className="size-4" />} block="night" hint={`Bulan ${monthLabel(month)} · akumulasi ${fmt.rupiahCompact(balanceAll)}`} /> */}
         <Kpi label="Sisa saldo" value={fmt.rupiahCompact(balanceTotal)} full={fmt.rupiah(balanceTotal)} icon={<Scale className="size-4" />} block="night" hint={`(Modal + pemasukan) − pengeluaran · ${monthLabel(month)} ${fmt.rupiahCompact(balanceNow)}`} />
@@ -189,6 +194,7 @@ export default async function IncomePage({
           {tab === "siswa" ? (
             <>
               <BlockTitle title="Daftar siswa" hint="Satu baris per anak, dengan ringkasan pembayarannya." />
+              {canInput && <MonthlyFeeForm key={unit.id} unitId={unit.id} fee={unit.monthlyFee} />}
               {students.length === 0 ? (
                 <EmptyState
                   icon={UserPlus}
@@ -205,16 +211,15 @@ export default async function IncomePage({
                       <TH><ColumnHead label="Bergabung" hint="Tanggal masuk" /></TH>
                       <TH className="text-center">No punggung</TH>
                       <TH><ColumnHead label="Registrasi" hint="Uang · diskon" /></TH>
-                      <TH><ColumnHead label={`Bulan ini`} hint={monthLabel(month)} /></TH>
+                      <TH className="text-right whitespace-nowrap"><ColumnHead label="Tagihan bulan ini" hint={monthLabel(month)} align="right" /></TH>
+                      <TH><ColumnHead label="Status" hint={monthLabel(month)} /></TH>
                       <TH className="text-right"><ColumnHead label="Total dibayar" hint="Semua jenis" align="right" /></TH>
                       <TH className="w-44"><span className="sr-only">Aksi</span></TH>
                     </TR>
                   </THead>
                   <TBody>
-                    {students.map((s, i) => {
-                      const mine = byStudent.get(s.id) ?? [];
+                    {rows.map(({ student: s, mine, bill }, i) => {
                       const reg = mine.find((p) => p.kind === "registration");
-                      const monthPay = mine.find((p) => coveredMonth(p) === month);
                       return (
                         <TR key={s.id}>
                           <TD className="tabular-nums text-ink-muted">{i + 1}</TD>
@@ -267,9 +272,14 @@ export default async function IncomePage({
                               <Badge tone="danger">Belum</Badge>
                             )}
                           </TD>
+                          <TD className="whitespace-nowrap text-right font-medium tabular-nums">
+                            {bill.due !== null ? fmt.rupiah(bill.due) : bill.status === "future" ? "—" : "Belum diatur"}
+                          </TD>
                           <TD>
-                            {monthPay ? <Badge tone="success">Lunas</Badge> : <Badge tone="danger">Belum</Badge>}
-                            {monthPay?.kind === "registration" && <span className="mt-0.5 block text-[10px] text-ink-muted">Dari registrasi</span>}
+                            {bill.status === "future" ? <Badge tone="neutral">Belum bergabung</Badge>
+                              : bill.status === "unpaid" ? <Badge tone="danger">Belum</Badge>
+                              : <Badge tone="success">Lunas</Badge>}
+                            {bill.status === "registration" && <span className="mt-0.5 block text-[10px] text-ink-muted">Dari registrasi</span>}
                           </TD>
                           <TD className="text-right font-medium tabular-nums text-ink">{fmt.rupiah(sum(mine, (p) => p.amount))}</TD>
                           <TD>
