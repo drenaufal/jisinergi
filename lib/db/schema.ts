@@ -134,6 +134,8 @@ export const businessUnits = mysqlTable("business_units", {
   programWeeks: int("program_weeks").notNull().default(10),
   /** Liga only: the first day of week 1. RAB Actual puts every cost in the week it was paid. Blank = the week of the first cost. */
   programStartsOn: date("program_starts_on"),
+  /** Sekolah Bola monthly dues in rupiah. Null until configured. */
+  monthlyFee: rupiah("monthly_fee"),
   /** The unit's logo: an uploaded image (`/api/media/<id>`), blank = the first letter of its name is shown instead. */
   logoUrl: text("logo_url"),
   /** Liga only: the day the owner marked the league event as finished. The Liga dividend only exists (can be taken, counts for the Owner) from then on. */
@@ -379,6 +381,8 @@ export const finStudents = mysqlTable(
     nickname: varchar("nickname", { length: 80 }),
     birthDate: date("birth_date"),
     joinedOn: date("joined_on").notNull(),
+    /** Monthly tuition in rupiah, unset for existing students until configured. */
+    monthlyFee: rupiah("monthly_fee"),
     jerseyNumber: int("jersey_number"),
     /** The school's own student number ("GDJ001"): the NIK column of the DATABASE sheet. */
     nik: varchar("nik", { length: 40 }),

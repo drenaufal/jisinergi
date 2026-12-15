@@ -8,7 +8,7 @@ import { ENTITIES, isFinanceKind, type FinanceKind } from "@/lib/finance/entitie
 import { scopeOf } from "@/lib/finance/access";
 import { FinanceRuleError, deleteActualLine, deleteFinanceRecord, markCapitalReturned, saveFinanceRecord } from "@/lib/finance/records";
 import { bpToField, ownersSchema, readOwnerRows } from "@/lib/finance/ownership";
-import { UnitRuleError, replaceUnitOwners } from "@/lib/finance/units";
+import { UnitRuleError, replaceUnitOwners, setSchoolMonthlyFee } from "@/lib/finance/units";
 import { saveDividendTaken, setLeagueFinished } from "@/lib/finance/dividend";
 import { auditText, recordAudit } from "@/lib/audit";
 
@@ -17,6 +17,26 @@ import { auditText, recordAudit } from "@/lib/audit";
 /** Pages are rendered on demand, so a change only has to drop the client-side cache. */
 function refresh() {
   revalidatePath("/", "layout");
+}
+
+export async function saveMonthlyFee(unitId: string, _prev: FormState, data: FormData): Promise<FormState> {
+  const actor = await actionUser("input");
+  const t = await getT();
+  const fee = Number(data.get("monthlyFee"));
+  try {
+    await setSchoolMonthlyFee(t, scopeOf(actor), unitId, fee);
+  } catch (error) {
+    if (error instanceof UnitRuleError) return { error: error.message };
+    throw error;
+  }
+  await recordAudit({
+    actorId: actor.id, actorName: actor.name, actorRole: actor.role,
+    action: "finance.school.monthly_fee", entityType: "business_unit", entityId: unitId,
+    summary: auditText("Tarif iuran bulanan diubah menjadi Rp{fee}", { fee: fee.toLocaleString("id-ID") }),
+    after: { monthlyFee: fee },
+  });
+  refresh();
+  return {};
 }
 
 /** Create (id = null) or update one row of any kind. */

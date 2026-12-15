@@ -21,7 +21,7 @@ async function main() {
   const s = await import("@/lib/db/schema");
   const { createT } = await import("@/lib/i18n/translate");
   const { FinanceRuleError, deleteFinanceRecord, saveFinanceRecord } = await import("@/lib/finance/records");
-  const { createUnit, replaceUnitOwners, UnitRuleError } = await import("@/lib/finance/units");
+  const { createUnit, replaceUnitOwners, setSchoolMonthlyFee, UnitRuleError } = await import("@/lib/finance/units");
   const { removeUnit } = await import("@/lib/finance/remove");
   const { getAllUnitFigures, listActualCosts, listOwners, listStudentPayments } = await import("@/lib/finance/queries");
   const { makeNewUnitSchema } = await import("@/lib/finance/unit-schemas");
@@ -76,6 +76,19 @@ async function main() {
     eq2(ligaRow.programStartsOn, "2026-10-05", "Liga: the program start day is saved");
     const [schoolRow] = await db.select().from(s.businessUnits).where(eq(s.businessUnits.id, school.id));
     eq2(schoolRow.programStartsOn, null, "Sekolah Bola: no program start day");
+    eq2(schoolRow.monthlyFee, null, "Sekolah Bola: fee starts unset");
+    const schoolAdmin = scopeOf({ role: "unit_admin", unitId: school.id });
+    await setSchoolMonthlyFee(t, schoolAdmin, school.id, 200000);
+    for (const [scope, unitId, fee] of [[schoolAdmin, school.id, 0], [owner, liga.id, 100], [scopeOf({ role: "unit_admin", unitId: liga.id }), school.id, 100]] as const) {
+      try {
+        await setSchoolMonthlyFee(t, scope, unitId, fee);
+        ok(false, "monthly fee: invalid update accepted");
+      } catch (e) {
+        ok(e instanceof UnitRuleError, "monthly fee: invalid amount, unit type or scope refused");
+      }
+    }
+    const [updatedSchool] = await db.select().from(s.businessUnits).where(eq(s.businessUnits.id, school.id));
+    eq2(updatedSchool.monthlyFee, 200000, "Sekolah Bola: only authorized change saved");
     try {
       await createUnit(t, parse(codes.liga, "liga"), actor.id);
       ok(false, "unit: a taken code is refused");
@@ -184,8 +197,15 @@ async function main() {
     eq2(salaries.map((x) => [x.name, x.attendanceDays, x.dailyRate]), [["Gaji Apen", null, null], ["Gaji Fikri", 8, 175000]], "Pengeluaran: absen and gaji satuan are saved on a salary row and stay empty on a fixed one");
 
     /* ── Sekolah Bola: a registration covers its month ── */
-    await save(school, "student", parseKind("student", { name: "Anak Uji", nickname: "", joinedOn: "2026-10-01", birthDate: "2015-04-12", jerseyNumber: "", nik: "GDJ001", birthPlace: "Jakarta", parentPhone: "0895403942345", jerseySize: "L", sizeType: "Size Anak", note: "" }));
+    const studentData = { name: "Anak Uji", nickname: "", joinedOn: "2026-10-01", birthDate: "2015-04-12", jerseyNumber: "", nik: "GDJ001", birthPlace: "Jakarta", parentPhone: "0895403942345", jerseySize: "L", sizeType: "Size Anak", note: "" };
+    await rejects(save(school, "student", parseKind("student", studentData)), "Siswa: fee required for new student", /Uang bulanan/);
+    await save(school, "student", parseKind("student", { ...studentData, monthlyFee: "200000" }));
     const [student] = await db.select().from(s.finStudents).where(eq(s.finStudents.businessUnitId, school.id));
+    eq2(student.monthlyFee, 200000, "Siswa: fee saved");
+    await save(school, "student", parseKind("student", { ...studentData, monthlyFee: "175000" }), student.id);
+    const [edited] = await db.select().from(s.finStudents).where(eq(s.finStudents.id, student.id));
+    eq2(edited.monthlyFee, 175000, "Siswa: fee updated");
+    await rejects(save(school, "student", parseKind("student", studentData), student.id), "Siswa: configured fee cannot be cleared", /Uang bulanan/);
     eq2(student.birthDate, "2015-04-12", "Siswa: the birth date is saved");
     eq2([student.nik, student.birthPlace, student.parentPhone, student.jerseySize, student.sizeType], ["GDJ001", "Jakarta", "0895403942345", "L", "Size Anak"], "Siswa: NIK, birth place, parent's phone (leading zero kept) and jersey size are saved");
     const pay = (raw: Record<string, string>) => parseKind("payment", { studentId: student.id, kind: "monthly", paidOn: "2026-10-05", amount: "200000", discount: "", period: "2026-10", proofUrl: "", note: "", ...raw });

@@ -32,6 +32,7 @@ import {
   schoolFigures,
   schoolMonthly,
   studentStatus,
+  studentMonthlyBill,
   programStart,
   weekNumber,
   weekStartDate,
@@ -249,6 +250,15 @@ eq(["Gaji Fikri", "Sewa Lapangan", "Pembelian Bola size 4", "Gawang Kecil & Cone
 eq(incomeMonthsByKind(payments).map((m) => [m.month, m.registration, m.monthly]), [["2026-08", 400000, 0], ["2026-09", 500000, 150000], ["2026-10", 0, 200000]], "income per month split by kind");
 eq(expenseByCategory(expenses), [{ category: "Sewa lapangan", amount: 1800000 }, { category: "Perlengkapan", amount: 100000 }], "expenses grouped by category, biggest first");
 const st = studentStatus(payments, "a", "2026-09");
+const bill = (mine: PaymentAmounts[], fee: number | null, joined = "2026-08-01") =>
+  studentMonthlyBill(mine, joined, "2026-09", fee);
+eq(bill([], null), { status: "unpaid", due: null }, "billing: no default fee");
+eq(bill([payments[0]], 250000), { status: "unpaid", due: 250000 }, "billing: previous registration does not cover September");
+eq(bill([payments[1]], 250000), { status: "monthly", due: 0 }, "billing: discounted payment settles September");
+eq(bill([payments[2]], null), { status: "registration", due: 0 }, "billing: registration covers September even without a fee");
+eq(bill([payments[3]], 200000), { status: "unpaid", due: 200000 }, "billing: future payment does not cover September");
+eq(bill([], 200000, "2026-10-01"), { status: "future", due: null }, "billing: no dues before joining");
+eq(bill([], 200000, "2026-09-30"), { status: "unpaid", due: 200000 }, "billing: dues resume after payment removal");
 eq([st.registered, st.paidThisMonth, st.lastMonthly, st.totalPaid, st.totalDiscount], [true, true, "2026-09", 550000, 150000], "student status: registered, this month paid, totals");
 eq(studentStatus(payments, "b", "2026-09").paidThisMonth, true, "student status: the registration covers the month it was paid in (no separate monthly fee)");
 eq(studentStatus(payments, "a", "2026-08").paidThisMonth, true, "student status: August is paid through the registration");
@@ -301,6 +311,9 @@ ok(budgetSchema(t).safeParse({ period: "monthly", category: "Biaya Hadiah", name
 ok(!budgetSchema(t).safeParse({ period: "yearly", category: "x", name: "y", quantity: "1", unitPrice: "1", note: "" }).success, "budget: only weekly / monthly");
 ok(Object.keys(ENTITIES).length === 11, "eleven kinds of data");
 ok(Object.keys(ENTITIES).every((k) => [...UNIT_KINDS.liga, ...UNIT_KINDS.sekolah_bola].includes(k)), "every kind of data is assigned to a unit type");
+for (const monthlyFee of ["0", "-100", "1.5", "abc"]) {
+  ok(!studentSchema(t).safeParse({ name: "Alif", joinedOn: date, monthlyFee }).success, "student: reject invalid monthly fee " + monthlyFee);
+}
 ok(studentSchema(t).safeParse({ name: "Anak Contoh", nickname: "", joinedOn: date, birthDate: "", jerseyNumber: "", note: "" }).success, "student: nickname, birth date and jersey number are optional");
 ok(!studentSchema(t).safeParse({ name: "", joinedOn: date, jerseyNumber: "7" }).success, "student: a name is required");
 ok(!studentSchema(t).safeParse({ name: "X", joinedOn: date, jerseyNumber: "1000" }).success && !studentSchema(t).safeParse({ name: "X", joinedOn: date, jerseyNumber: "-1" }).success, "student: jersey number 0–999");

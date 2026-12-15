@@ -16,6 +16,7 @@ export type DetailStudent = {
   birthPlace: string | null;
   parentPhone: string | null;
   joinedOn: string;
+  monthlyFee: number | null;
   jerseyNumber: number | null;
   jerseySize: string | null;
   sizeType: string | null;
@@ -72,6 +73,7 @@ export function StudentDetail({
     },
     { label: t("Telepon orang tua"), value: student.parentPhone ? <a className="underline decoration-ink/30 underline-offset-2 hover:decoration-ink" href={`tel:${student.parentPhone}`}>{student.parentPhone}</a> : dash },
     { label: t("Tanggal bergabung"), value: fmt.date(student.joinedOn) },
+    { label: t("Uang bulanan"), value: student.monthlyFee == null ? t("Belum diatur") : fmt.rupiah(student.monthlyFee) },
     { label: t("No punggung"), value: student.jerseyNumber ?? dash },
     { label: t("Ukuran jersey"), value: [student.jerseySize, student.sizeType].filter(Boolean).join(" · ") || dash },
   ];
