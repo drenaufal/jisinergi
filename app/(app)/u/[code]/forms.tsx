@@ -36,7 +36,7 @@ export type FormContext = {
   /** May delete rows — offered inside the edit dialog of grid cells, which have no trash icon of their own. */
   canDelete?: boolean;
   /** Sekolah Bola: the unit's students, for the payment form. */
-  students?: { id: string; name: string; jerseyNumber: number | null }[];
+  students?: { id: string; name: string; jerseyNumber: number | null; monthlyFee: number | null }[];
   /** Sekolah Bola: expense categories already in use. */
   expenseCategories?: string[];
   /** Registration / match fee: age groups already in use ("U8", "U9"…), to suggest while typing. */
@@ -190,6 +190,10 @@ function RecordForm({
   const [price, setPrice] = useState(Number(val("unitPrice", "0")) || 0);
   const [period, setPeriod] = useState(val("period", "weekly"));
   const [payKind, setPayKind] = useState(val("kind", "monthly"));
+  const [studentId, setStudentId] = useState(val("studentId"));
+  const monthlyFee = kind === "payment" && payKind === "monthly" && !record
+    ? ctx.students?.find((student) => student.id === studentId)?.monthlyFee
+    : null;
   const [assetKind, setAssetKind] = useState(val("assetType", "non_asset"));
   const [paidOn, setPaidOn] = useState(val("paidOn", today()));
   const [spentOn, setSpentOn] = useState(val("spentOn", today()));
@@ -347,6 +351,9 @@ function RecordForm({
             <Field label={t("Tanggal bergabung")} error={fe.joinedOn}>
               <Input type="date" name="joinedOn" required defaultValue={val("joinedOn", today())} />
             </Field>
+            <Field label={t("Uang bulanan")} error={fe.monthlyFee} hint={t("Tarif iuran per bulan untuk siswa ini.")}>
+              <MoneyInput name="monthlyFee" required={!record || record.monthlyFee != null} defaultValue={val("monthlyFee")} invalid={!!fe.monthlyFee} />
+            </Field>
             <Field label={t("Tempat lahir")} error={fe.birthPlace} hint={t("Opsional")}>
               <Input name="birthPlace" maxLength={80} defaultValue={val("birthPlace")} />
             </Field>
@@ -372,7 +379,7 @@ function RecordForm({
           <>
             <Section title={t("Pembayaran")}>
               <Field label={t("Siswa")} error={fe.studentId} className="sm:col-span-2">
-                <Select name="studentId" required defaultValue={val("studentId")} disabled={!!record}>
+                <Select name="studentId" required value={studentId} onChange={(e) => setStudentId(e.target.value)} disabled={!!record}>
                   <option value="" disabled>
                     {t("Pilih siswa")}
                   </option>
@@ -410,7 +417,13 @@ function RecordForm({
                 <Input type="date" name="paidOn" required value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
               </Field>
               <Field label={t("Uang yang dibayar")} error={fe.amount}>
-                <MoneyInput name="amount" required defaultValue={val("amount")} invalid={!!fe.amount} />
+                <MoneyInput
+                  key={`${studentId}:${payKind}`}
+                  name="amount"
+                  required
+                  defaultValue={record ? val("amount") : monthlyFee}
+                  invalid={!!fe.amount}
+                />
               </Field>
               <Field label={t("Diskon")} error={fe.discount} hint={t("Potongan yang diberikan. Opsional.")}>
                 <MoneyInput name="discount" defaultValue={val("discount")} invalid={!!fe.discount} />
