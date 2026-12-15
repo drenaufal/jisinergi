@@ -207,6 +207,10 @@ export const studentSchema = (t: TFunction) =>
     name: text(t, "Nama anak wajib diisi", 160),
     nickname: optionalText(t, 80),
     joinedOn: dateField(t),
+    monthlyFee: z.preprocess(
+      (v) => v === "" || v == null ? null : typeof v === "string" && /^\d+$/.test(v) ? Number(v) : v,
+      z.number(t("Masukkan nominal dalam rupiah")).int().positive(t("Uang bulanan harus lebih dari Rp0")).max(MAX_RUPIAH, t("Nominal terlalu besar")).nullable(),
+    ),
     birthDate: optionalDate(t),
     jerseyNumber: optionalInt(t, 0, 999, "Nomor punggung harus antara 0 dan 999"),
     nik: optionalText(t, 40),
