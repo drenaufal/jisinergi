@@ -12,7 +12,7 @@ export function MonthlyFeeForm({ unitId, fee }: { unitId: string; fee: number | 
 
   return (
     <form action={submit} className="flex flex-wrap items-center gap-2 text-sm">
-      <label htmlFor="monthlyFee" className="font-medium">Tarif iuran bulanan</label>
+      {/* <label htmlFor="monthlyFee" className="font-medium">Tarif iuran bulanan</label>
       <div className="w-44 max-w-full">
         <MoneyInput id="monthlyFee" name="monthlyFee" required defaultValue={fee} placeholder="Belum diatur"
           disabled={pending} invalid={!!state?.error} onValueChange={setAmount} />
@@ -22,7 +22,7 @@ export function MonthlyFeeForm({ unitId, fee }: { unitId: string; fee: number | 
       </Button>
       <span role="status" className="text-xs">
         {pending ? null : state?.error || (state && !changed ? "Tarif tersimpan." : null)}
-      </span>
+      </span> */}
     </form>
   );
 }
