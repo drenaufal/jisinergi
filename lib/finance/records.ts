@@ -291,6 +291,10 @@ export async function saveFinanceRecord(input: {
   }
 
   await assertKindAllowed(t, unitId, kind);
+  // Existing students without a fee can still have their other details corrected.
+  if (kind === "student" && values.monthlyFee == null && (!before || before.monthlyFee != null)) {
+    throw new FinanceRuleError(t("Periksa kembali isian formulir."), { monthlyFee: t("Uang bulanan wajib diisi.") });
+  }
   await assertNoDuplicate(t, kind, unitId, values, id ?? undefined);
   if (kind === "payment") await assertStudentPayment(t, unitId, values, id ?? undefined);
   if (kind === "actualcost") await assertCostTarget(t, unitId, values);

@@ -381,6 +381,8 @@ export const finStudents = mysqlTable(
     nickname: varchar("nickname", { length: 80 }),
     birthDate: date("birth_date"),
     joinedOn: date("joined_on").notNull(),
+    /** Monthly tuition in rupiah, unset for existing students until configured. */
+    monthlyFee: rupiah("monthly_fee"),
     jerseyNumber: int("jersey_number"),
     /** The school's own student number ("GDJ001"): the NIK column of the DATABASE sheet. */
     nik: varchar("nik", { length: 40 }),

@@ -311,6 +311,9 @@ ok(budgetSchema(t).safeParse({ period: "monthly", category: "Biaya Hadiah", name
 ok(!budgetSchema(t).safeParse({ period: "yearly", category: "x", name: "y", quantity: "1", unitPrice: "1", note: "" }).success, "budget: only weekly / monthly");
 ok(Object.keys(ENTITIES).length === 11, "eleven kinds of data");
 ok(Object.keys(ENTITIES).every((k) => [...UNIT_KINDS.liga, ...UNIT_KINDS.sekolah_bola].includes(k)), "every kind of data is assigned to a unit type");
+for (const monthlyFee of ["0", "-100", "1.5", "abc"]) {
+  ok(!studentSchema(t).safeParse({ name: "Alif", joinedOn: date, monthlyFee }).success, "student: reject invalid monthly fee " + monthlyFee);
+}
 ok(studentSchema(t).safeParse({ name: "Anak Contoh", nickname: "", joinedOn: date, birthDate: "", jerseyNumber: "", note: "" }).success, "student: nickname, birth date and jersey number are optional");
 ok(!studentSchema(t).safeParse({ name: "", joinedOn: date, jerseyNumber: "7" }).success, "student: a name is required");
 ok(!studentSchema(t).safeParse({ name: "X", joinedOn: date, jerseyNumber: "1000" }).success && !studentSchema(t).safeParse({ name: "X", joinedOn: date, jerseyNumber: "-1" }).success, "student: jersey number 0–999");

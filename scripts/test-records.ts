@@ -197,8 +197,15 @@ async function main() {
     eq2(salaries.map((x) => [x.name, x.attendanceDays, x.dailyRate]), [["Gaji Apen", null, null], ["Gaji Fikri", 8, 175000]], "Pengeluaran: absen and gaji satuan are saved on a salary row and stay empty on a fixed one");
 
     /* ── Sekolah Bola: a registration covers its month ── */
-    await save(school, "student", parseKind("student", { name: "Anak Uji", nickname: "", joinedOn: "2026-10-01", birthDate: "2015-04-12", jerseyNumber: "", nik: "GDJ001", birthPlace: "Jakarta", parentPhone: "0895403942345", jerseySize: "L", sizeType: "Size Anak", note: "" }));
+    const studentData = { name: "Anak Uji", nickname: "", joinedOn: "2026-10-01", birthDate: "2015-04-12", jerseyNumber: "", nik: "GDJ001", birthPlace: "Jakarta", parentPhone: "0895403942345", jerseySize: "L", sizeType: "Size Anak", note: "" };
+    await rejects(save(school, "student", parseKind("student", studentData)), "Siswa: fee required for new student", /Uang bulanan/);
+    await save(school, "student", parseKind("student", { ...studentData, monthlyFee: "200000" }));
     const [student] = await db.select().from(s.finStudents).where(eq(s.finStudents.businessUnitId, school.id));
+    eq2(student.monthlyFee, 200000, "Siswa: fee saved");
+    await save(school, "student", parseKind("student", { ...studentData, monthlyFee: "175000" }), student.id);
+    const [edited] = await db.select().from(s.finStudents).where(eq(s.finStudents.id, student.id));
+    eq2(edited.monthlyFee, 175000, "Siswa: fee updated");
+    await rejects(save(school, "student", parseKind("student", studentData), student.id), "Siswa: configured fee cannot be cleared", /Uang bulanan/);
     eq2(student.birthDate, "2015-04-12", "Siswa: the birth date is saved");
     eq2([student.nik, student.birthPlace, student.parentPhone, student.jerseySize, student.sizeType], ["GDJ001", "Jakarta", "0895403942345", "L", "Size Anak"], "Siswa: NIK, birth place, parent's phone (leading zero kept) and jersey size are saved");
     const pay = (raw: Record<string, string>) => parseKind("payment", { studentId: student.id, kind: "monthly", paidOn: "2026-10-05", amount: "200000", discount: "", period: "2026-10", proofUrl: "", note: "", ...raw });

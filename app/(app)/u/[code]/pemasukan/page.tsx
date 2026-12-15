@@ -57,7 +57,7 @@ export default async function IncomePage({
   const balanceTotal = modal + income.total - expenseTotal;
   const monthRows = schoolMonthly(payments, expenses, capital);
   const balanceNow = monthRows.find((m) => m.month === month)?.dividend ?? 0;
-  const formCtx = { ...form, students: students.map((s) => ({ id: s.id, name: s.name, jerseyNumber: s.jerseyNumber })) };
+  const formCtx = { ...form, students: students.map(({ id, name, jerseyNumber, monthlyFee }) => ({ id, name, jerseyNumber, monthlyFee })) };
   const here = menuHref(unit.code, "pemasukan");
   const actions = canInput || canDelete;
 
@@ -65,7 +65,7 @@ export default async function IncomePage({
   for (const p of payments) byStudent.set(p.studentId, [...(byStudent.get(p.studentId) ?? []), p]);
   const rows = students.map((student) => {
     const mine = byStudent.get(student.id) ?? [];
-    return { student, mine, bill: studentMonthlyBill(mine, student.joinedOn, month, unit.monthlyFee) };
+    return { student, mine, bill: studentMonthlyBill(mine, student.joinedOn, month, student.monthlyFee) };
   });
   const eligible = rows.filter(({ bill }) => bill.status !== "future");
   const paidThisMonth = eligible.filter(({ bill }) => bill.status !== "unpaid").length;
@@ -76,6 +76,7 @@ export default async function IncomePage({
     name: s.name,
     nickname: s.nickname,
     joinedOn: s.joinedOn,
+    monthlyFee: s.monthlyFee,
     birthDate: s.birthDate,
     jerseyNumber: s.jerseyNumber,
     nik: s.nik,
@@ -134,7 +135,7 @@ export default async function IncomePage({
         intro="Satu baris di tab Siswa adalah satu anak — sama seperti satu baris pada formulir Excel “Sekolah Bola”. Setiap pembayaran dicatat di tab Pembayaran dan otomatis muncul pada baris anak yang bersangkutan."
         terms={[
           { term: "Registrasi", text: "Uang pendaftaran, dibayar sekali per siswa, dengan diskon jika ada. Sudah termasuk iuran bulan saat registrasi dibayar." },
-          { term: "Tagihan bulan ini", text: "Sisa iuran bulan berjalan mengikuti tarif unit, tanpa tunggakan sebelumnya. Pembayaran iuran atau registrasi yang mencakup bulan ini membuat tagihan menjadi Rp0." },
+          { term: "Tagihan bulan ini", text: "Sisa iuran bulan berjalan mengikuti uang bulanan masing-masing siswa, tanpa tunggakan sebelumnya. Pembayaran iuran atau registrasi yang mencakup bulan ini membuat tagihan menjadi Rp0." },
           { term: "Sisa saldo", text: "(Uang modal + semua pemasukan) − semua pengeluaran (sama dengan dividen di menu Dividen). Uang jersey tidak dicatat sebagai pemasukan." },
           { term: "Diskon", text: "Potongan yang diberikan. Hanya informasi, bukan bagian dari uang yang diterima." },
           { term: "Bukti", text: "Foto atau scan bukti pembayaran. Klik “Lihat bukti” untuk membukanya." },
@@ -234,6 +235,7 @@ export default async function IncomePage({
                                 birthPlace: s.birthPlace,
                                 parentPhone: s.parentPhone,
                                 joinedOn: s.joinedOn,
+                                monthlyFee: s.monthlyFee,
                                 jerseyNumber: s.jerseyNumber,
                                 jerseySize: s.jerseySize,
                                 sizeType: s.sizeType,
