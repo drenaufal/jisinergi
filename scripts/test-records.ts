@@ -21,7 +21,7 @@ async function main() {
   const s = await import("@/lib/db/schema");
   const { createT } = await import("@/lib/i18n/translate");
   const { FinanceRuleError, deleteFinanceRecord, saveFinanceRecord } = await import("@/lib/finance/records");
-  const { createUnit, replaceUnitOwners, UnitRuleError } = await import("@/lib/finance/units");
+  const { createUnit, replaceUnitOwners, setSchoolMonthlyFee, UnitRuleError } = await import("@/lib/finance/units");
   const { removeUnit } = await import("@/lib/finance/remove");
   const { getAllUnitFigures, listActualCosts, listOwners, listStudentPayments } = await import("@/lib/finance/queries");
   const { makeNewUnitSchema } = await import("@/lib/finance/unit-schemas");
@@ -76,6 +76,19 @@ async function main() {
     eq2(ligaRow.programStartsOn, "2026-10-05", "Liga: the program start day is saved");
     const [schoolRow] = await db.select().from(s.businessUnits).where(eq(s.businessUnits.id, school.id));
     eq2(schoolRow.programStartsOn, null, "Sekolah Bola: no program start day");
+    eq2(schoolRow.monthlyFee, null, "Sekolah Bola: fee starts unset");
+    const schoolAdmin = scopeOf({ role: "unit_admin", unitId: school.id });
+    await setSchoolMonthlyFee(t, schoolAdmin, school.id, 200000);
+    for (const [scope, unitId, fee] of [[schoolAdmin, school.id, 0], [owner, liga.id, 100], [scopeOf({ role: "unit_admin", unitId: liga.id }), school.id, 100]] as const) {
+      try {
+        await setSchoolMonthlyFee(t, scope, unitId, fee);
+        ok(false, "monthly fee: invalid update accepted");
+      } catch (e) {
+        ok(e instanceof UnitRuleError, "monthly fee: invalid amount, unit type or scope refused");
+      }
+    }
+    const [updatedSchool] = await db.select().from(s.businessUnits).where(eq(s.businessUnits.id, school.id));
+    eq2(updatedSchool.monthlyFee, 200000, "Sekolah Bola: only authorized change saved");
     try {
       await createUnit(t, parse(codes.liga, "liga"), actor.id);
       ok(false, "unit: a taken code is refused");

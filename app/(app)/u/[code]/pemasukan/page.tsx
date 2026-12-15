@@ -20,6 +20,7 @@ import { getI18n } from "@/lib/i18n/server";
 import { cn } from "@/lib/utils";
 import { AddRecordButton, DeleteRecordButton, EditRecordButton, type FinanceRecord } from "../forms";
 import { StudentDetail } from "./student-detail";
+import { MonthlyFeeForm } from "./monthly-fee";
 
 export const metadata: Metadata = { title: "Pemasukan" };
 export const dynamic = "force-dynamic";
@@ -194,6 +195,7 @@ export default async function IncomePage({
           {tab === "siswa" ? (
             <>
               <BlockTitle title="Daftar siswa" hint="Satu baris per anak, dengan ringkasan pembayarannya." />
+              {canInput && <MonthlyFeeForm key={unit.id} unitId={unit.id} fee={unit.monthlyFee} />}
               {students.length === 0 ? (
                 <EmptyState
                   icon={UserPlus}

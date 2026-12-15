@@ -25,6 +25,7 @@ import { APP_TIME_ZONE } from "@/lib/i18n/format";
 import type { TFunction } from "@/lib/i18n/translate";
 import { releaseMedia, releaseReplaced } from "@/lib/media-store";
 import type { OwnerInput } from "./ownership";
+import { canTouchUnit, type FinanceScope } from "./scope";
 import { makeEditLoginSchema, makeEditUnitSchema, makeNewLoginSchema, makeNewUnitSchema } from "./unit-schemas";
 
 export { makeEditLoginSchema, makeEditUnitSchema, makeNewLoginSchema, makeNewUnitSchema };
@@ -40,6 +41,17 @@ export class UserEmailExists extends Error {
 function duplicate(error: unknown) {
   const e = error as { code?: string; cause?: { code?: string } };
   return e.code === "ER_DUP_ENTRY" || e.cause?.code === "ER_DUP_ENTRY";
+}
+
+export async function setSchoolMonthlyFee(t: TFunction, scope: FinanceScope, unitId: string, fee: number) {
+  if (!canTouchUnit(scope, unitId)) throw new UnitRuleError(t("Akses unit ditolak."));
+  if (!Number.isSafeInteger(fee) || fee <= 0 || fee > 9_999_999_999_999) {
+    throw new UnitRuleError(t("Masukkan tarif lebih dari Rp0, maksimal 13 digit."));
+  }
+  const [result] = await db.update(businessUnits).set({ monthlyFee: fee }).where(and(
+    eq(businessUnits.id, unitId), eq(businessUnits.type, "sekolah_bola"), eq(businessUnits.active, true),
+  ));
+  if (!result.affectedRows) throw new UnitRuleError(t("Unit Sekolah Bola aktif tidak ditemukan."));
 }
 
 export class UnitRuleError extends Error {
