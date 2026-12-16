@@ -78,6 +78,13 @@
       "when": 1797379200000,
       "tag": "0010_student_monthly_fee",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "5",
+      "when": 1797465600000,
+      "tag": "0011_school_monthly_fee",
+      "breakpoints": true
     }
   ]
 }
